@@ -1549,10 +1549,10 @@
                                                 </div>
                                             </template>
                                         </div>
-                                        <div v-if="selectedSpot.seats && selectedSpot.seats.length > 0 && selectedSpot.seats[0].name" class="pt-2 mt-3 border-t border-slate-200">
+                                        <div v-if="selectedSpot.seats && selectedSpot.seats.some(x => x.name || x.seat)" class="pt-2 mt-3 border-t border-slate-200">
                                             <p class="text-[10px] text-slate-400 tracking-widest mb-1.5 flex items-center"><i class="fa-solid fa-users mr-1"></i>同行者與座位</p>
-                                            <div v-for="s in selectedSpot.seats" :key="s.name" class="flex justify-between text-xs text-slate-700 bg-white px-2 py-1 rounded mb-1 border border-slate-100">
-                                                <span>{{ s.name }}</span><span class="font-sans font-bold">{{ s.seat }}</span>
+                                            <div v-for="(s, si) in selectedSpot.seats.filter(x => x.name || x.seat)" :key="'ts'+si" class="flex justify-between text-xs text-slate-700 bg-white px-2 py-1 rounded mb-1 border border-slate-100">
+                                                <span>{{ s.name || '—' }}</span><span class="font-sans font-bold">{{ s.seat || '—' }}</span>
                                             </div>
                                         </div>
                                     </div>
@@ -1707,6 +1707,9 @@
                                 <div class="flex gap-2.5">
                                     <button type="button" @click.stop="spotModalMode = 'edit'" class="flex-1 bg-slate-200 text-slate-700 font-bold py-3.5 rounded-xl active:scale-[0.98] shadow-sm">
                                         <i class="fa-solid fa-pen mr-2"></i> 編輯此行程
+                                    </button>
+                                    <button type="button" @click.stop="openMoveSpot" class="w-[52px] shrink-0 bg-white border border-slate-200 text-[#3F7FB0] rounded-xl active:scale-[0.96] shadow-sm flex flex-col items-center justify-center" title="移動或複製到其他天">
+                                        <i class="fa-regular fa-copy text-[15px]"></i><span class="text-[9px] font-bold mt-0.5">移/複製</span>
                                     </button>
                                     <button type="button" @click.stop="deleteSelectedSpot" class="w-[52px] shrink-0 bg-white border border-slate-200 text-[#E5484D] rounded-xl active:scale-[0.96] shadow-sm flex items-center justify-center" title="刪除此行程">
                                         <i class="fa-regular fa-trash-can text-[16px]"></i>
@@ -2157,10 +2160,10 @@
                                     </datalist>
                                 </template>
 
-                                <!-- 同行者與座位（飛機、新幹線、特急才常用） -->
-                                <div v-if="transitKind(selectedSpot.transitMethod) === 'flight' || ['新幹線', 'JR', '私鐵'].includes(selectedSpot.transitMethod)" class="pt-3 border-t border-slate-100">
-                                    <label class="block text-[10px] font-bold text-[#4682b4] mb-2">同行者與座位（對號座才需要）</label>
-                                    <div v-for="(seat, sIdx) in selectedSpot.seats" :key="sIdx" class="flex space-x-2 mb-2">
+                                <!-- 同行者與座位（所有交通方式都可填，沒填就不顯示） -->
+                                <div v-if="selectedSpot.type === 'transit'" class="pt-3 border-t border-slate-100">
+                                    <label class="block text-[10px] font-bold text-[#4682b4] mb-2">同行者與座位（選填，沒填就不會顯示）</label>
+                                    <div v-for="(seat, sIdx) in (selectedSpot.seats || (selectedSpot.seats = []))" :key="sIdx" class="flex space-x-2 mb-2">
                                         <input type="text" v-model="seat.name" placeholder="姓名" class="w-[60%] min-w-0 bg-white border border-slate-200 shadow-sm rounded-lg px-2 py-1.5 text-xs font-bold outline-none">
                                         <input type="text" v-model="seat.seat" placeholder="座位" class="w-[30%] min-w-0 bg-white border border-slate-200 shadow-sm rounded-lg px-2 py-1.5 text-xs font-bold outline-none text-center">
                                         <button type="button" @click.stop="selectedSpot.seats.splice(sIdx,1)" class="w-[10%] text-slate-300 hover:text-red-400 shrink-0"><i class="fa-solid fa-xmark"></i></button>
@@ -2633,6 +2636,36 @@
                         <div v-else class="text-center text-white/80 text-[13px] font-bold py-16 px-6 leading-relaxed">
                             <i class="fa-solid fa-file text-4xl mb-3 opacity-60"></i><br>
                             這種檔案無法在 App 內預覽，<br>請按右上角「分享/儲存」用其他 App 開啟。
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 單一行程：移動或複製到其他天 -->
+                <div v-if="moveSpot.open && itinerary[activeDay]" @click.self="moveSpot.open = false" class="fixed inset-0 z-[85] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+                    <div class="bg-white w-full max-w-[400px] rounded-[22px] max-h-[80vh] flex flex-col overflow-hidden animate-pop-in shadow-2xl">
+                        <div class="px-5 pt-5 pb-3 border-b border-slate-100 shrink-0 relative">
+                            <button type="button" @click="moveSpot.open = false" class="absolute top-4 right-4 w-8 h-8 bg-slate-50 rounded-full text-slate-500 flex justify-center items-center"><i class="fa-solid fa-xmark"></i></button>
+                            <h3 class="text-base font-bold text-slate-800">移動或複製行程</h3>
+                            <p class="text-[11px] font-bold text-slate-400 mt-1 pr-8 leading-relaxed truncate">「{{ moveSpotName }}」</p>
+                            <div class="mt-3 grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl">
+                                <button type="button" @click="moveSpot.mode = 'move'" class="py-2 rounded-lg text-[12px] font-bold transition-colors" :class="moveSpot.mode === 'move' ? 'bg-white text-[#1E4E79] shadow-sm' : 'text-slate-500'"><i class="fa-solid fa-arrow-right-arrow-left mr-1"></i>移到別天</button>
+                                <button type="button" @click="moveSpot.mode = 'copy'" class="py-2 rounded-lg text-[12px] font-bold transition-colors" :class="moveSpot.mode === 'copy' ? 'bg-white text-[#1E4E79] shadow-sm' : 'text-slate-500'"><i class="fa-regular fa-copy mr-1"></i>複製一份</button>
+                            </div>
+                            <p class="text-[10px] font-bold text-slate-400 mt-2 leading-relaxed">{{ moveSpot.mode === 'move' ? '原本這天的行程會移走，放到選的那一天。' : '原本的保留，在選的那一天多一份（費用不會一起複製，避免重複記帳）。' }}</p>
+                        </div>
+                        <div class="overflow-y-auto hide-scrollbar p-3 space-y-1.5">
+                            <button type="button" v-for="(day, idx) in itinerary" :key="'mv'+idx" v-show="moveSpot.mode === 'copy' || idx !== activeDay" @click="moveSpotToDay(idx)"
+                                    class="w-full text-left flex items-center px-3 py-3 rounded-xl border border-slate-100 hover:bg-slate-50 active:bg-slate-100">
+                                <div class="w-[46px] shrink-0">
+                                    <p class="text-[10px] font-bold text-slate-400">{{ day.label }}</p>
+                                    <p class="text-[14px] font-serif font-bold text-slate-800 leading-tight">{{ day.shortDate }}</p>
+                                </div>
+                                <div class="flex-1 min-w-0 ml-2">
+                                    <p class="text-[13px] font-bold text-slate-800 truncate">{{ (day.hero && day.hero.title) || '自由活動' }}<span v-if="idx === activeDay" class="ml-1.5 text-[10px] text-[#3F7FB0]">（目前這天）</span></p>
+                                    <p class="text-[10px] font-bold text-slate-400 truncate">{{ (day.spots || []).length }} 個行程</p>
+                                </div>
+                                <i :class="'fa-solid ' + (moveSpot.mode === 'move' ? 'fa-arrow-right' : 'fa-plus') + ' text-[11px] text-[#3F7FB0] ml-2 shrink-0'"></i>
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -3113,7 +3146,7 @@
                     sortableInstances: {},
                     isDraggingSpot: false, justDraggedSpot: false, typingTodo: false, lightbox: { open: false, list: [], idx: 0, editable: false }, galleryDragging: false, imgRatios: {}, tipsEditing: false, tipsDraft: '', openRc: {}, photoSync: { busy: false, error: '', lastMsg: '' }, receipt: { open: false, phase: '', target: 'new', img: '', b64: '', error: '', errorDetail: '', split: false, splitWith: [], splitMode: 'even', splitAmounts: {}, data: null, amount: '', dayIdx: 0, spotIdx: -1, mode: 'new', category: '', payer: '', method: '信用卡', zoom: false }, swipe: { id: null, open: null, offset: 0, active: false }, undoDelete: null, justSwiped: false,
                     showExpenseDetail: false, expenseDetailKey: '',
-                    showSwapModal: false, toastMsg: '', showSettleDetail: false, airlineGroups: AIRLINE_GROUPS, photoDrag: { obj: null },
+                    showSwapModal: false, moveSpot: { open: false, mode: 'move' }, toastMsg: '', showSettleDetail: false, airlineGroups: AIRLINE_GROUPS, photoDrag: { obj: null },
                     sync: { enabled: false, config: null, code: '', status: 'off', lastAt: 0, error: '', deviceId: '', joining: false }, syncConfigText: '', syncInviteText: '', isApplyingRemote: false,
                     konbiniBrands: ['7-11', '全家', 'LAWSON'],
                     konbiniSuggestions: [
@@ -3134,6 +3167,7 @@
                 }
             },
             computed: {
+                moveSpotName() { const d = this.itinerary[this.activeDay]; const sp = d && d.spots ? d.spots[this.selectedSpotIndex] : null; return (sp && sp.name) || '這個行程'; },
                 startYear() { return this.tripInfo.startDate ? this.tripInfo.startDate.substring(0, 4) : '2026'; },
                 endYear() { return this.tripInfo.endDate ? this.tripInfo.endDate.substring(0, 4) : this.startYear; },
                 calculatedDays() {
@@ -3532,7 +3566,7 @@
                         (this.itinerary || []).forEach(d => (d.spots || []).forEach(sp => { if (sp.costCategory === '活動') sp.costCategory = '活動/門票'; }));
                         this.customPayers = data.customPayers || [];
                         this.customPaymentMethods = data.customPaymentMethods || [];
-                        this.customTransits = data.customTransits || [];
+                        this.customTransits = this.renameLegacyTransitList(data.customTransits || []);
                         if (data.settings) {
                             const st = Object.assign({ themeId: 'ocean', overrides: {}, savedThemes: [] }, data.settings);
                             // 舊版「自訂顏色」轉成我的配色
@@ -4039,6 +4073,47 @@
                         return `<a href="${u}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${label}</a>`;
                     });
                 },
+                openMoveSpot() {
+                    if (this.selectedSpotIndex == null || this.selectedSpotIndex < 0) return;
+                    this.moveSpot = { open: true, mode: 'move' };
+                },
+                moveSpotToDay(target) {
+                    const src = this.itinerary[this.activeDay], dst = this.itinerary[target];
+                    const idx = this.selectedSpotIndex;
+                    if (!src || !dst || idx == null || idx < 0 || !src.spots[idx]) return;
+                    const mode = this.moveSpot.mode;
+                    if (mode === 'move' && target === this.activeDay) return;
+                    const spot = src.spots[idx];
+                    let item;
+                    if (mode === 'move') {
+                        item = src.spots.splice(idx, 1)[0];
+                    } else {
+                        item = JSON.parse(JSON.stringify(spot));
+                        item.id = this.makeSpotId();
+                        delete item.fromFlight;
+                        item.cost = ''; item.isAdvance = false; item.advances = []; item.receipts = [];
+                    }
+                    if (!Array.isArray(dst.spots)) dst.spots = [];
+                    dst.spots.push(item);
+                    if (!dst.customSorted) dst.spots.sort((a, b) => (a.startTime || a.checkInTime || '23:59').localeCompare(b.startTime || b.checkInTime || '23:59'));
+                    this.moveSpot.open = false;
+                    this.showSpotModal = false;
+                    this.selectedSpotIndex = -1;
+                    this.$nextTick(() => { this.initSortableItinerary(); });
+                    this.showToast(mode === 'move' ? `已移到 ${dst.label}` : `已複製到 ${dst.label}`);
+                },
+                // 舊名稱「富士急」統一改成「富士急行」
+                renameLegacyTransit(spot) {
+                    if (!spot || spot.type !== 'transit') return;
+                    if (spot.transitMethod === '富士急') spot.transitMethod = '富士急行';
+                    if (Array.isArray(spot.legs)) spot.legs.forEach(l => { if (l && l.line === '富士急') l.line = '富士急行'; });
+                },
+                renameLegacyTransitList(list) {
+                    if (!Array.isArray(list)) return list;
+                    const out = [];
+                    list.forEach(t => { const v = t === '富士急' ? '富士急行' : t; if (!out.includes(v)) out.push(v); });
+                    return out;
+                },
                 swapDays(a, b) {
                     if (a === b || !this.itinerary[a] || !this.itinerary[b]) return;
                     const A = this.itinerary[a], B = this.itinerary[b];
@@ -4074,6 +4149,7 @@
                             if (!spot.id || seen.has(spot.id)) spot.id = this.makeSpotId();
                             seen.add(spot.id);
                             this.normalizeChecklist(spot);
+                            this.renameLegacyTransit(spot);
                         });
                     });
                 },
@@ -4807,6 +4883,7 @@
                     if (plan.result.length) this.applyItineraryPlan(plan);
                     if (b.lists) {
                         ['customPayers', 'customCostCategories', 'customPaymentMethods', 'customTransits'].forEach(k => { if (Array.isArray(b.lists[k])) this[k] = b.lists[k]; });
+                        this.customTransits = this.renameLegacyTransitList(this.customTransits);
                         if (Array.isArray(b.lists.costCategoryList) && b.lists.costCategoryList.length && !this.showCatManager) this.costCategoryList = b.lists.costCategoryList;
                     }
                     if (b.todoCategories && b.todoCategories.length) this.todoCategories = b.todoCategories;
