@@ -2479,7 +2479,7 @@
                                     <input type="text" v-model.trim="tripInfo.aiApiKey" placeholder="AIza…（有填就直接用這把，不經過 AI Logic）" autocomplete="off" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 text-[12px] font-sans outline-none">
                                     <p v-if="!sync.enabled && !tripInfo.aiApiKey" class="text-[11px] font-bold text-[#9E0E26] mt-2">要先開啟上面的「雲端同步」，或填入 Gemini API 金鑰</p>
                                     <p v-else class="text-[10px] font-bold text-slate-400 mt-2">金鑰會同步給旅伴，旅伴不用再設定。</p>
-                                    <p class="text-[10px] font-bold text-slate-300 mt-1 font-sans">App 版本 50</p>
+                                    <p class="text-[10px] font-bold text-slate-300 mt-1 font-sans">App 版本 54</p>
                                 </div>
                             </div>
 
@@ -7134,7 +7134,7 @@
                 el.removeEventListener('wheel', h.wh); el.removeEventListener('mousedown', h.md);
                 el.removeEventListener('dblclick', h.dbl); el.removeEventListener('gesturestart', h.gs);
                 window.removeEventListener('mousemove', h.mm); window.removeEventListener('mouseup', h.mu);
-                cancelAnimationFrame(this.anim); delete el._zp;
+                cancelAnimationFrame(this.anim); clearTimeout(this.sharpTimer); delete el._zp;
             }
             content() { return this.el.querySelector('[data-zp-content]') || this.el.firstElementChild; }
             box() {
@@ -7152,7 +7152,14 @@
             apply() {
                 const c = this.content(); if (!c) return;
                 c.style.transformOrigin = '0 0';
-                c.style.transform = (this.s === 1 && this.tx === 0 && this.ty === 0) ? '' : `translate3d(${this.tx}px, ${this.ty}px, 0) scale(${this.s})`;
+                const idle = this.s === 1 && this.tx === 0 && this.ty === 0;
+                // 拖動中用 3D（順暢）；停下來 0.15 秒後改成 2D，讓 iPhone Safari 用原圖解析度重畫，放大才不會霧霧的
+                c.style.transform = idle ? '' : `translate3d(${this.tx}px, ${this.ty}px, 0) scale(${this.s})`;
+                clearTimeout(this.sharpTimer);
+                if (!idle) this.sharpTimer = setTimeout(() => {
+                    if (this.touches && this.touches.pinch) return;
+                    c.style.transform = `translate(${this.tx}px, ${this.ty}px) scale(${this.s})`;
+                }, 150);
                 this.el.style.touchAction = (this.opts.mode === 'doc' || this.s > 1.01) ? 'none' : 'pan-x pan-y';
                 this.el.classList.toggle('zp-zoomed', this.s > 1.01);
             }
