@@ -4141,13 +4141,8 @@
                         reader.onload = (e) => {
                             const img = new Image();
                             img.onload = () => {
-                                // 地圖要放大看細字：保留較高解析度（長邊最多 2600px）
-                                let w = img.width, h = img.height; const MAX = 2600;
-                                if (Math.max(w, h) > MAX) { const r = MAX / Math.max(w, h); w = Math.round(w * r); h = Math.round(h * r); }
-                                const c = document.createElement('canvas'); c.width = w; c.height = h;
-                                const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
-                                const url = c.toDataURL('image/jpeg', 0.85);
-                                resolve({ pid: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), url, desc: String(file.name || '').replace(/\.[^.]+$/, '') });
+                                // 總覽圖片保留原始畫質，不壓縮（地圖小字放大才清楚）
+                                resolve({ pid: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), url: e.target.result, desc: String(file.name || '').replace(/\.[^.]+$/, '') });
                             };
                             img.onerror = () => resolve(null);
                             img.src = e.target.result;
@@ -4161,7 +4156,8 @@
                         this.ovBusy = false;
                         if (!added) { this.showToast('這個檔案讀不到，請換一張圖片'); return; }
                         this.$nextTick(() => this.scrollOverviewTo(this.tripInfo.overviewMaps.length - 1));
-                        this.showToast(`已加入 ${added} 張圖片`);
+                        const big = this.tripInfo.overviewMaps.slice(-added).some(m => (m.url || '').length > 20 * 1024 * 1024);
+                        this.showToast(big ? '已加入（有圖片超過約 15MB，只存在這台手機，不會同步給旅伴）' : `已加入 ${added} 張圖片（原始畫質）`);
                         if (this.sync.enabled) this.uploadPendingPhotos().catch(() => {});
                     })();
                 },
