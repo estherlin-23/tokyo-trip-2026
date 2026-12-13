@@ -734,6 +734,49 @@
                             </div>
                         </div>
 
+                        <!-- 🖼️ 總覽圖片（園區地圖、地鐵圖、區域地圖） -->
+                        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 mb-6">
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="flex items-center space-x-3 text-slate-700">
+                                    <i class="fa-solid fa-images text-xl text-[#256694]"></i>
+                                    <h3 class="font-bold text-lg">總覽圖片</h3>
+                                </div>
+                                <label class="text-[10px] font-bold text-slate-500 bg-slate-50 px-2.5 py-1.5 rounded-md border border-slate-200 active:scale-95 flex items-center shadow-sm cursor-pointer">
+                                    <i class="fa-solid mr-1" :class="ovBusy ? 'fa-spinner animate-spin' : 'fa-plus'"></i> 新增圖片
+                                    <input type="file" accept="image/*" multiple class="hidden" @change="handleOverviewMapUpload">
+                                </label>
+                            </div>
+                            <label v-if="!(tripInfo.overviewMaps || []).length" class="block w-full rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 py-8 px-4 text-center cursor-pointer active:bg-slate-100">
+                                <i class="fa-regular fa-map text-3xl text-slate-300 mb-2"></i>
+                                <p class="text-[12px] font-bold text-slate-500">放上遊樂園地圖、地鐵路線圖、附近區域地圖…</p>
+                                <p class="text-[10px] font-bold text-slate-400 mt-1">可以一次選好幾張，左右滑動切換，點一下放大</p>
+                                <input type="file" accept="image/*" multiple class="hidden" @change="handleOverviewMapUpload">
+                            </label>
+                            <div v-else>
+                                <div ref="ovScroll" class="flex overflow-x-auto snap-x snap-mandatory hide-scrollbar rounded-xl" @scroll="onOverviewScroll">
+                                    <div v-for="(m, mi) in tripInfo.overviewMaps" :key="m.pid || mi" class="w-full shrink-0 snap-center">
+                                        <div class="h-56 bg-slate-100 rounded-xl overflow-hidden flex items-center justify-center cursor-zoom-in relative" @click="openOverviewMap(mi)">
+                                            <img v-if="m.url" :src="m.url" class="w-full h-full object-contain" draggable="false">
+                                            <span v-else class="text-[11px] text-slate-400 font-bold"><i class="fa-solid fa-spinner animate-spin mr-1"></i>圖片從雲端下載中…</span>
+                                            <span v-if="m.url" class="absolute right-2 bottom-2 w-7 h-7 rounded-full bg-black/35 text-white flex items-center justify-center pointer-events-none"><i class="fa-solid fa-expand text-[11px]"></i></span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div v-if="tripInfo.overviewMaps[ovIdx]" class="flex items-center mt-2.5">
+                                    <p class="flex-1 min-w-0 text-[13px] font-bold text-slate-700 truncate">{{ tripInfo.overviewMaps[ovIdx].desc || '未命名圖片' }}</p>
+                                    <div class="flex items-center gap-1 text-slate-400 shrink-0 ml-2">
+                                        <button v-if="tripInfo.overviewMaps.length > 1" type="button" @click="moveOverviewMap(ovIdx, -1)" :disabled="ovIdx === 0" class="w-8 h-8 rounded-full flex items-center justify-center active:bg-slate-100 disabled:opacity-30" title="往前移"><i class="fa-solid fa-arrow-left text-[12px]"></i></button>
+                                        <button v-if="tripInfo.overviewMaps.length > 1" type="button" @click="moveOverviewMap(ovIdx, 1)" :disabled="ovIdx >= tripInfo.overviewMaps.length - 1" class="w-8 h-8 rounded-full flex items-center justify-center active:bg-slate-100 disabled:opacity-30" title="往後移"><i class="fa-solid fa-arrow-right text-[12px]"></i></button>
+                                        <button type="button" @click="renameOverviewMap(ovIdx)" class="w-8 h-8 rounded-full flex items-center justify-center active:bg-slate-100" title="改名稱"><i class="fa-solid fa-pen text-[12px]"></i></button>
+                                        <button type="button" @click="deleteOverviewMap(ovIdx)" class="w-8 h-8 rounded-full flex items-center justify-center active:bg-slate-100 text-[#E5484D]/70" title="刪除"><i class="fa-regular fa-trash-can text-[13px]"></i></button>
+                                    </div>
+                                </div>
+                                <div v-if="tripInfo.overviewMaps.length > 1" class="flex justify-center gap-1.5 mt-1">
+                                    <button type="button" v-for="(m, mi) in tripInfo.overviewMaps" :key="'ovd'+mi" @click="scrollOverviewTo(mi)" class="h-1.5 rounded-full transition-all" :class="mi === ovIdx ? 'w-4 bg-[#256694]' : 'w-1.5 bg-slate-300'"></button>
+                                </div>
+                            </div>
+                        </div>
+
                         <!-- 🗺️ 全行程地圖 (官方 OSM 無水印版) -->
                         <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 mb-6 relative">
                             <div class="flex items-center justify-between mb-4">
@@ -1136,13 +1179,14 @@
                         <button type="button" @click="lightbox.open = false" class="w-9 h-9 rounded-full bg-white/15 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
                     </div>
                     <div ref="lbScroll" class="flex-1 flex overflow-x-auto snap-x snap-mandatory hide-scrollbar" @scroll="onLightboxScroll">
-                        <div v-for="(im, li) in lightbox.list" :key="'lb'+li" class="w-full h-full shrink-0 snap-center flex items-center justify-center px-2">
-                            <img v-if="im.url" :src="im.url" class="max-w-full max-h-full object-contain rounded-md" draggable="false">
+                        <div v-for="(im, li) in lightbox.list" :key="'lb'+li" v-zoompan="{ mode: 'fit', max: 8 }" class="lb-slide w-full h-full shrink-0 snap-center flex items-center justify-center px-2">
+                            <img v-if="im.url" data-zp-content :src="im.url" class="max-w-full max-h-full object-contain rounded-md select-none" draggable="false">
                         </div>
                     </div>
                     <div class="px-5 pt-3 pb-[max(env(safe-area-inset-bottom),16px)] min-h-[64px] shrink-0">
                         <textarea v-if="lightbox.editable && lightbox.list[lightbox.idx]" v-model="lightbox.list[lightbox.idx].desc" rows="2" placeholder="寫下說明或機位（例：站在橋中間往右拍）" class="w-full bg-white/10 text-white placeholder:text-white/40 rounded-xl px-3 py-2 text-[13px] font-bold outline-none resize-none border border-white/15"></textarea>
-                        <p v-else-if="lightbox.list[lightbox.idx] && lightbox.list[lightbox.idx].desc" class="text-white text-[13px] font-bold leading-relaxed"><i class="fa-solid fa-camera mr-1.5 opacity-70"></i>{{ lightbox.list[lightbox.idx].desc }}</p>
+                        <p v-else-if="lightbox.list[lightbox.idx] && lightbox.list[lightbox.idx].desc" class="text-white text-[13px] font-bold leading-relaxed"><i class="fa-solid mr-1.5 opacity-70" :class="lightbox.icon || 'fa-camera'"></i>{{ lightbox.list[lightbox.idx].desc }}</p>
+                        <p class="text-white/40 text-[10px] font-bold mt-1.5 text-center">雙指縮放・放大後可拖曳・點兩下放大／還原</p>
                     </div>
                 </div>
 
@@ -2619,24 +2663,27 @@
                             <button type="button" @click="closeFilePreview" class="w-9 h-9 rounded-full bg-white/10 text-white flex items-center justify-center shrink-0"><i class="fa-solid fa-xmark"></i></button>
                             <p class="flex-1 min-w-0 text-white text-[13px] font-bold truncate px-3">{{ filePreview.name }}</p>
                             <template v-if="filePreview.kind !== 'other'">
-                                <button type="button" @click="setPreviewZoom(-1)" class="w-9 h-9 rounded-full bg-white/10 text-white flex items-center justify-center shrink-0 mr-1.5"><i class="fa-solid fa-minus text-xs"></i></button>
-                                <button type="button" @click="setPreviewZoom(1)" class="w-9 h-9 rounded-full bg-white/10 text-white flex items-center justify-center shrink-0 mr-1.5"><i class="fa-solid fa-plus text-xs"></i></button>
+                                <button type="button" @click="zoomPreview(-1)" class="w-9 h-9 rounded-full bg-white/10 text-white flex items-center justify-center shrink-0 mr-1.5"><i class="fa-solid fa-minus text-xs"></i></button>
+                                <button type="button" @click="zoomPreview(1)" class="w-9 h-9 rounded-full bg-white/10 text-white flex items-center justify-center shrink-0 mr-1.5"><i class="fa-solid fa-plus text-xs"></i></button>
                             </template>
                             <button type="button" @click="shareFile(filePreview)" class="h-9 px-3 rounded-full bg-white text-slate-800 text-[12px] font-bold flex items-center shrink-0"><i class="fa-solid fa-arrow-up-from-bracket mr-1.5"></i>分享/儲存</button>
                         </div>
                     </div>
-                    <div id="file-preview-body" class="flex-1 overflow-auto p-2 pb-safe" style="-webkit-overflow-scrolling: touch;">
-                        <div v-if="filePreview.kind === 'image'" class="min-h-full flex items-start justify-center">
-                            <img :src="filePreview.url" class="max-w-none rounded" :style="{ width: (filePreviewZoom * 100) + '%' }">
+                    <div id="file-preview-body" class="flex-1 relative overflow-hidden">
+                        <div v-if="filePreview.kind === 'image'" ref="fpZoom" v-zoompan="{ mode: 'fit', max: 8 }" class="absolute inset-0 flex items-center justify-center p-2">
+                            <img data-zp-content :src="filePreview.url" class="max-w-full max-h-full object-contain rounded select-none" draggable="false">
                         </div>
-                        <div v-else-if="filePreview.kind === 'pdf'">
-                            <p v-if="filePreviewStatus" class="text-center text-white/70 text-[12px] font-bold py-10"><i class="fa-solid fa-spinner animate-spin mr-1.5"></i>{{ filePreviewStatus }}</p>
-                            <div id="pdf-pages" class="flex flex-col items-center gap-2"></div>
+                        <div v-else-if="filePreview.kind === 'pdf'" ref="fpZoom" v-zoompan="{ mode: 'doc', max: 6 }" class="absolute inset-0">
+                            <div data-zp-content class="p-2 pb-10">
+                                <p v-if="filePreviewStatus" class="text-center text-white/70 text-[12px] font-bold py-10"><i class="fa-solid fa-spinner animate-spin mr-1.5"></i>{{ filePreviewStatus }}</p>
+                                <div id="pdf-pages" class="flex flex-col items-center gap-2"></div>
+                            </div>
                         </div>
                         <div v-else class="text-center text-white/80 text-[13px] font-bold py-16 px-6 leading-relaxed">
                             <i class="fa-solid fa-file text-4xl mb-3 opacity-60"></i><br>
                             這種檔案無法在 App 內預覽，<br>請按右上角「分享/儲存」用其他 App 開啟。
                         </div>
+                        <p v-if="filePreview.kind !== 'other'" class="absolute left-0 right-0 bottom-0 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 text-center text-white/45 text-[10px] font-bold pointer-events-none bg-gradient-to-t from-slate-900/80 to-transparent">雙指縮放・拖曳移動・點兩下放大／還原</p>
                     </div>
                 </div>
 
@@ -2875,6 +2922,7 @@
                 catch (e) {
                     const lite = JSON.parse(JSON.stringify(val));
                     (lite.itinerary || []).forEach(d => (d.spots || []).forEach(sp => { sp.images = []; sp.files = []; sp.coverImage = ''; }));
+                    if (lite.tripInfo && Array.isArray(lite.tripInfo.overviewMaps)) lite.tripInfo.overviewMaps = lite.tripInfo.overviewMaps.map(m => Object.assign({}, m, { url: '' }));
                     try { localStorage.setItem(LS_KEY, JSON.stringify({ savedAt: Date.now(), data: lite, lite: true })); } catch (e2) {}
                 }
             } catch (e) {}
@@ -3146,7 +3194,7 @@
                     sortableInstances: {},
                     isDraggingSpot: false, justDraggedSpot: false, typingTodo: false, lightbox: { open: false, list: [], idx: 0, editable: false }, galleryDragging: false, imgRatios: {}, tipsEditing: false, tipsDraft: '', openRc: {}, photoSync: { busy: false, error: '', lastMsg: '' }, receipt: { open: false, phase: '', target: 'new', img: '', b64: '', error: '', errorDetail: '', split: false, splitWith: [], splitMode: 'even', splitAmounts: {}, data: null, amount: '', dayIdx: 0, spotIdx: -1, mode: 'new', category: '', payer: '', method: '信用卡', zoom: false }, swipe: { id: null, open: null, offset: 0, active: false }, undoDelete: null, justSwiped: false,
                     showExpenseDetail: false, expenseDetailKey: '',
-                    showSwapModal: false, moveSpot: { open: false, mode: 'move' }, toastMsg: '', showSettleDetail: false, airlineGroups: AIRLINE_GROUPS, photoDrag: { obj: null },
+                    showSwapModal: false, ovIdx: 0, ovBusy: false, moveSpot: { open: false, mode: 'move' }, toastMsg: '', showSettleDetail: false, airlineGroups: AIRLINE_GROUPS, photoDrag: { obj: null },
                     sync: { enabled: false, config: null, code: '', status: 'off', lastAt: 0, error: '', deviceId: '', joining: false }, syncConfigText: '', syncInviteText: '', isApplyingRemote: false,
                     konbiniBrands: ['7-11', '全家', 'LAWSON'],
                     konbiniSuggestions: [
@@ -3262,6 +3310,7 @@
                         (d.spots || []).forEach(sp => (sp.images || []).forEach(i => { if (i && i.pid) { if (i.url) mine++; else missing++; } }));
                         (d.spots || []).forEach(sp => (sp.files || []).forEach(f => { if (f && f.fid) { if (f.url) mine++; else missing++; } }));
                     });
+                    ((this.tripInfo && this.tripInfo.overviewMaps) || []).forEach(m => { if (m && m.pid) { if (m.url) mine++; else missing++; } });
                     return { have: mine, missing };
                 },
                 receiptSelfPart() {
@@ -3995,14 +4044,18 @@
                     host.innerHTML = '';
                     const doc = _pdfDoc;
                     const baseWidth = Math.max(200, body.clientWidth - 16);
-                    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                    const dpr = Math.min(window.devicePixelRatio || 1, 3);
                     this.filePreviewStatus = '';
+                    // 先畫成高解析度，放大看 QR Code、票券小字才不會糊（頁數多時自動降低，避免手機記憶體不夠）
+                    const budget = Math.min(14e6, 70e6 / Math.max(1, doc.numPages));
                     for (let i = 1; i <= doc.numPages; i++) {
                         if (doc !== _pdfDoc) return;
                         const page = await doc.getPage(i);
                         const vp1 = page.getViewport({ scale: 1 });
-                        const cssW = baseWidth * this.filePreviewZoom;
-                        const vp = page.getViewport({ scale: (cssW / vp1.width) * dpr });
+                        const cssW = baseWidth;
+                        const cssH = cssW * vp1.height / vp1.width;
+                        const q = Math.max(1, Math.min(4, Math.sqrt(budget / (cssW * cssH * dpr * dpr))));
+                        const vp = page.getViewport({ scale: (cssW / vp1.width) * dpr * q });
                         const canvas = document.createElement('canvas');
                         canvas.width = Math.floor(vp.width); canvas.height = Math.floor(vp.height);
                         canvas.style.width = cssW + 'px'; canvas.style.maxWidth = 'none';
@@ -4019,6 +4072,10 @@
                     if (steps[i] === this.filePreviewZoom) return;
                     this.filePreviewZoom = steps[i];
                     if (this.filePreview && this.filePreview.kind === 'pdf') this.renderPdfPages();
+                },
+                zoomPreview(dir) {
+                    const el = this.$refs.fpZoom; const z = el && (el._zp || (el.$el && el.$el._zp));
+                    if (z) z.zoomBy(dir > 0 ? 1.6 : 1 / 1.6);
                 },
                 closeFilePreview() {
                     this.filePreview = null; _pdfDoc = null;
@@ -4072,6 +4129,74 @@
                         let label = u; try { const x = new URL(u.replace(/&amp;/g, '&')); label = x.hostname.replace(/^www\./, '') + (x.pathname.length > 1 ? x.pathname.slice(0, 18) + (x.pathname.length > 18 ? '…' : '') : ''); } catch (e) {}
                         return `<a href="${u}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${label}</a>`;
                     });
+                },
+                // --- 總覽圖片 ---
+                handleOverviewMapUpload(event) {
+                    const files = Array.from(event.target.files || []); event.target.value = '';
+                    if (!files.length) return;
+                    if (!Array.isArray(this.tripInfo.overviewMaps)) this.tripInfo.overviewMaps = [];
+                    this.ovBusy = true;
+                    const readOne = (file) => new Promise((resolve) => {
+                        const reader = new FileReader();
+                        reader.onload = (e) => {
+                            const img = new Image();
+                            img.onload = () => {
+                                // 地圖要放大看細字：保留較高解析度（長邊最多 2600px）
+                                let w = img.width, h = img.height; const MAX = 2600;
+                                if (Math.max(w, h) > MAX) { const r = MAX / Math.max(w, h); w = Math.round(w * r); h = Math.round(h * r); }
+                                const c = document.createElement('canvas'); c.width = w; c.height = h;
+                                const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
+                                const url = c.toDataURL('image/jpeg', 0.85);
+                                resolve({ pid: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), url, desc: String(file.name || '').replace(/\.[^.]+$/, '') });
+                            };
+                            img.onerror = () => resolve(null);
+                            img.src = e.target.result;
+                        };
+                        reader.onerror = () => resolve(null);
+                        reader.readAsDataURL(file);
+                    });
+                    (async () => {
+                        let added = 0;
+                        for (const f of files) { const m = await readOne(f); if (m) { this.tripInfo.overviewMaps.push(m); added++; } }
+                        this.ovBusy = false;
+                        if (!added) { this.showToast('這個檔案讀不到，請換一張圖片'); return; }
+                        this.$nextTick(() => this.scrollOverviewTo(this.tripInfo.overviewMaps.length - 1));
+                        this.showToast(`已加入 ${added} 張圖片`);
+                        if (this.sync.enabled) this.uploadPendingPhotos().catch(() => {});
+                    })();
+                },
+                onOverviewScroll(e) {
+                    const el = e.target; const n = (this.tripInfo.overviewMaps || []).length;
+                    this.ovIdx = Math.max(0, Math.min(n - 1, Math.round(el.scrollLeft / Math.max(1, el.clientWidth))));
+                },
+                scrollOverviewTo(i) {
+                    const el = this.$refs.ovScroll; this.ovIdx = Math.max(0, i);
+                    if (el) el.scrollTo({ left: el.clientWidth * i, behavior: 'smooth' });
+                },
+                openOverviewMap(i) {
+                    const list = this.tripInfo.overviewMaps || [];
+                    if (!list[i] || !list[i].url) return;
+                    const shown = list.filter(m => m.url);
+                    this.openLightbox(shown.map(m => ({ url: m.url, desc: m.desc || '' })), shown.indexOf(list[i]));
+                    this.lightbox.icon = 'fa-map';
+                },
+                renameOverviewMap(i) {
+                    const m = (this.tripInfo.overviewMaps || [])[i]; if (!m) return;
+                    const v = prompt('圖片名稱', m.desc || '');
+                    if (v != null) m.desc = v.trim();
+                },
+                moveOverviewMap(i, dir) {
+                    const list = this.tripInfo.overviewMaps || []; const j = i + dir;
+                    if (j < 0 || j >= list.length) return;
+                    const it = list.splice(i, 1)[0]; list.splice(j, 0, it);
+                    this.$nextTick(() => this.scrollOverviewTo(j));
+                },
+                deleteOverviewMap(i) {
+                    const list = this.tripInfo.overviewMaps || []; const m = list[i]; if (!m) return;
+                    if (!confirm(`確定要刪除「${m.desc || '這張圖片'}」嗎？`)) return;
+                    list.splice(i, 1);
+                    this.ovIdx = Math.max(0, Math.min(this.ovIdx, list.length - 1));
+                    this.$nextTick(() => this.scrollOverviewTo(this.ovIdx));
                 },
                 openMoveSpot() {
                     if (this.selectedSpotIndex == null || this.selectedSpotIndex < 0) return;
@@ -4956,6 +5081,7 @@
                             (d.spots || []).forEach(sp => (sp.images || []).forEach(i => { if (i && i.pid && /^data:/.test(i.url || '')) up.delete(i.pid); }));
                             (d.spots || []).forEach(sp => (sp.files || []).forEach(f => { if (f && f.fid && /^data:/.test(f.url || '')) up.delete(f.fid); }));
                         });
+                        ((this.tripInfo && this.tripInfo.overviewMaps) || []).forEach(m => { if (m && m.pid && /^data:/.test(m.url || '')) up.delete(m.pid); });
                         await this.uploadPendingPhotos();
                         this.schedulePush(100);
                         await this.fetchMissingPhotos();
@@ -4976,8 +5102,11 @@
                         const h = d.hero;
                         if (h && h.pid && /^data:/.test(h.image || '') && !up.has(h.pid) && !todo.some(t => t.pid === h.pid)) todo.push({ pid: h.pid, url: h.image });
                     });
-                    // 附件：切塊上傳
+                    // 附件、總覽圖片：切塊上傳
                     const ftodo = [];
+                    ((this.tripInfo && this.tripInfo.overviewMaps) || []).forEach(m => {
+                        if (m && m.pid && /^data:/.test(m.url || '') && !up.has(m.pid) && !ftodo.some(t => t.fid === m.pid)) ftodo.push({ fid: m.pid, url: m.url });
+                    });
                     this.itinerary.forEach(d => (d.spots || []).forEach(sp => (sp.files || []).forEach(f => {
                         if (f && f.fid && /^data:/.test(f.url || '') && !up.has(f.fid) && !ftodo.some(t => t.fid === f.fid)) ftodo.push(f);
                     })));
@@ -5010,6 +5139,7 @@
                     this.itinerary.forEach(d => { if (d.hero && d.hero.pid && !d.hero.image) need.add(d.hero.pid); });
                     const fneed = [];
                     this.itinerary.forEach(d => (d.spots || []).forEach(sp => (sp.files || []).forEach(f => { if (f && f.fid && !f.url && !fneed.some(x => x.fid === f.fid)) fneed.push({ fid: f.fid, n: f.n || 1 }); })));
+                    ((this.tripInfo && this.tripInfo.overviewMaps) || []).forEach(m => { if (m && m.pid && !m.url && !fneed.some(x => x.fid === m.pid)) fneed.push({ fid: m.pid, n: m.n || 1 }); });
                     if (!need.size && !fneed.length) return;
                     _photoFetching = true;
                     try {
@@ -5038,6 +5168,7 @@
                             const url = parts.join('');
                             up.add(f.fid);
                             this.itinerary.forEach(d => (d.spots || []).forEach(sp => (sp.files || []).forEach(x => { if (x.fid === f.fid) x.url = url; })));
+                            ((this.tripInfo && this.tripInfo.overviewMaps) || []).forEach(m => { if (m.pid === f.fid) m.url = url; });
                             if (this.selectedSpot && Array.isArray(this.selectedSpot.files)) this.selectedSpot.files.forEach(x => { if (x.fid === f.fid) x.url = url; });
                         }
                         this.savePhotosUploaded();
@@ -6282,12 +6413,14 @@
                 openLightbox(list, idx, editable) {
                     const arr = (list || []).map(i => typeof i === 'string' ? { url: i, desc: '' } : i).filter(Boolean);
                     if (!arr.length) return;
-                    this.lightbox = { open: true, list: arr, idx: idx || 0, editable: !!editable };
+                    this.lightbox = { open: true, list: arr, idx: idx || 0, editable: !!editable, icon: '' };
                     this.$nextTick(() => { const el = this.$refs.lbScroll; if (el) el.scrollLeft = el.clientWidth * (idx || 0); });
                 },
                 onLightboxScroll(e) {
                     const el = e.target;
-                    this.lightbox.idx = Math.max(0, Math.min(this.lightbox.list.length - 1, Math.round(el.scrollLeft / el.clientWidth)));
+                    const ni = Math.max(0, Math.min(this.lightbox.list.length - 1, Math.round(el.scrollLeft / el.clientWidth)));
+                    if (ni !== this.lightbox.idx) el.querySelectorAll('.lb-slide').forEach((x, k) => { if (k !== ni && x._zp && x._zp.s > 1.01) x._zp.reset(); });
+                    this.lightbox.idx = ni;
                 },
                 // --- 照片日誌格狀：每張大小 s 方、w 寬、t 直、l 大；空白＝自動 ---
                 imgKey(img) { return (img && (img.pid || String(img.url || '').slice(-40))) || ''; },
@@ -6729,7 +6862,9 @@
         // 把目前的行程變成 { 鍵: 內容字串 }
         function syncItemsFromState(st) {
             const items = {};
-            items['trip'] = JSON.stringify(st.tripInfo || {});
+            const trip = Object.assign({}, st.tripInfo || {});
+            if (Array.isArray(trip.overviewMaps)) trip.overviewMaps = trip.overviewMaps.filter(m => m && m.pid).map(m => ({ pid: m.pid, desc: m.desc || '', n: m.url ? fileChunks(m) : (m.n || 1) }));
+            items['trip'] = JSON.stringify(trip);
             items['lists'] = JSON.stringify({ customPayers: st.customPayers || [], customCostCategories: st.customCostCategories || [], customPaymentMethods: st.customPaymentMethods || [], customTransits: st.customTransits || [],
                                               costCategoryList: (st.costCategoryList || []).map(c => ({ name: c.name, emoji: c.emoji })) });
             (st.itinerary || []).forEach(day => {
@@ -6778,6 +6913,11 @@
                 (sp.files || []).forEach(f => { if (f && f.fid && f.url) fileUrl[f.fid] = f.url; });
             }));
             const tripInfo = get('trip') || localState.tripInfo;
+            if (tripInfo && Array.isArray(tripInfo.overviewMaps)) {
+                const localMaps = {};
+                ((localState.tripInfo && localState.tripInfo.overviewMaps) || []).forEach(m => { if (m && m.pid && m.url) localMaps[m.pid] = m.url; });
+                tripInfo.overviewMaps = tripInfo.overviewMaps.map(m => ({ pid: m.pid, desc: m.desc || '', n: m.n || 1, url: m.url || localMaps[m.pid] || '' }));
+            }
             const lists = get('lists') || {};
             const spotsByDay = {};
             Object.keys(items).forEach(k => {
@@ -6965,6 +7105,175 @@
                 enName(c) { const a = AIRPORTS[(c || '').trim().toUpperCase()]; return a ? a[2] : ''; }
             }
         };
+        // ===== 雙指縮放／拖曳檢視（照片、票券、PDF、總覽地圖共用） =====
+        // mode 'fit'：圖片置中；沒放大時單指交給外層（例如左右滑換下一張）
+        // mode 'doc'：PDF 等長文件；單指隨時可以上下左右拖
+        class ZoomPan {
+            constructor(el, opts) {
+                this.el = el; this.opts = Object.assign({ mode: 'fit', max: 6 }, opts || {});
+                this.s = 1; this.tx = 0; this.ty = 0; this.touches = null; this.anim = 0; this.lastTap = 0;
+                el.style.overflow = 'hidden'; if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+                el.style.touchAction = this.opts.mode === 'doc' ? 'none' : 'pan-x pan-y';
+                this.h = {
+                    ts: (e) => this.onStart(e), tm: (e) => this.onMove(e), te: (e) => this.onEnd(e),
+                    wh: (e) => this.onWheel(e), md: (e) => this.onMouseDown(e), mm: (e) => this.onMouseMove(e), mu: () => this.onMouseUp(),
+                    gs: (e) => e.preventDefault(), dbl: (e) => { e.preventDefault(); this.toggleAt(e.clientX, e.clientY); }
+                };
+                el.addEventListener('touchstart', this.h.ts, { passive: false });
+                el.addEventListener('touchmove', this.h.tm, { passive: false });
+                el.addEventListener('touchend', this.h.te, { passive: false });
+                el.addEventListener('touchcancel', this.h.te, { passive: false });
+                el.addEventListener('wheel', this.h.wh, { passive: false });
+                el.addEventListener('mousedown', this.h.md);
+                el.addEventListener('dblclick', this.h.dbl);
+                el.addEventListener('gesturestart', this.h.gs);
+                window.addEventListener('mousemove', this.h.mm);
+                window.addEventListener('mouseup', this.h.mu);
+                el._zp = this;
+            }
+            destroy() {
+                const el = this.el, h = this.h;
+                el.removeEventListener('touchstart', h.ts); el.removeEventListener('touchmove', h.tm);
+                el.removeEventListener('touchend', h.te); el.removeEventListener('touchcancel', h.te);
+                el.removeEventListener('wheel', h.wh); el.removeEventListener('mousedown', h.md);
+                el.removeEventListener('dblclick', h.dbl); el.removeEventListener('gesturestart', h.gs);
+                window.removeEventListener('mousemove', h.mm); window.removeEventListener('mouseup', h.mu);
+                cancelAnimationFrame(this.anim); delete el._zp;
+            }
+            content() { return this.el.querySelector('[data-zp-content]') || this.el.firstElementChild; }
+            box() {
+                const c = this.content(); if (!c) return null;
+                return { bx: c.offsetLeft, by: c.offsetTop, w: c.offsetWidth || 1, h: c.offsetHeight || 1, vw: this.el.clientWidth, vh: this.el.clientHeight };
+            }
+            clamp() {
+                const b = this.box(); if (!b) return;
+                const W = b.w * this.s, H = b.h * this.s;
+                if (W <= b.vw) this.tx = (b.vw - W) / 2 - b.bx;
+                else this.tx = Math.min(-b.bx, Math.max(b.vw - W - b.bx, this.tx));
+                if (H <= b.vh) this.ty = this.opts.mode === 'doc' ? 0 : (b.vh - H) / 2 - b.by;
+                else this.ty = Math.min(this.opts.mode === 'doc' ? 0 : -b.by, Math.max(b.vh - H - b.by, this.ty));
+            }
+            apply() {
+                const c = this.content(); if (!c) return;
+                c.style.transformOrigin = '0 0';
+                c.style.transform = (this.s === 1 && this.tx === 0 && this.ty === 0) ? '' : `translate3d(${this.tx}px, ${this.ty}px, 0) scale(${this.s})`;
+                this.el.style.touchAction = (this.opts.mode === 'doc' || this.s > 1.01) ? 'none' : 'pan-x pan-y';
+                this.el.classList.toggle('zp-zoomed', this.s > 1.01);
+            }
+            local(x, y) { const r = this.el.getBoundingClientRect(); return { x: x - r.left, y: y - r.top }; }
+            zoomTo(ns, px, py, animate) {
+                const b = this.box(); if (!b) return;
+                ns = Math.max(1, Math.min(this.opts.max, ns));
+                if (px == null) { px = b.vw / 2; py = b.vh / 2; }
+                const ux = (px - b.bx - this.tx) / this.s, uy = (py - b.by - this.ty) / this.s;
+                const from = { s: this.s, tx: this.tx, ty: this.ty };
+                this.s = ns; this.tx = px - b.bx - ux * ns; this.ty = py - b.by - uy * ns; this.clamp();
+                if (!animate) { this.apply(); return; }
+                const to = { s: this.s, tx: this.tx, ty: this.ty }, t0 = performance.now();
+                cancelAnimationFrame(this.anim);
+                const step = (t) => {
+                    const k = Math.min(1, (t - t0) / 220), e = 1 - Math.pow(1 - k, 3);
+                    this.s = from.s + (to.s - from.s) * e; this.tx = from.tx + (to.tx - from.tx) * e; this.ty = from.ty + (to.ty - from.ty) * e;
+                    this.apply(); if (k < 1) this.anim = requestAnimationFrame(step);
+                };
+                this.anim = requestAnimationFrame(step);
+            }
+            zoomBy(f) { this.zoomTo(this.s * f, null, null, true); }
+            reset(animate) { if (animate) { this.zoomTo(1, null, null, true); return; } cancelAnimationFrame(this.anim); this.s = 1; this.tx = 0; this.ty = 0; this.clamp(); this.apply(); }
+            toggleAt(cx, cy) { const p = this.local(cx, cy); if (this.s > 1.05) this.zoomTo(1, p.x, p.y, true); else this.zoomTo(this.opts.mode === 'doc' ? 2 : 2.5, p.x, p.y, true); }
+            onStart(e) {
+                cancelAnimationFrame(this.anim);
+                const t = e.touches;
+                if (t.length >= 2) {
+                    e.preventDefault();
+                    const a = this.local(t[0].clientX, t[0].clientY), b2 = this.local(t[1].clientX, t[1].clientY), b = this.box();
+                    const mx = (a.x + b2.x) / 2, my = (a.y + b2.y) / 2;
+                    this.touches = { pinch: true, d0: Math.hypot(a.x - b2.x, a.y - b2.y) || 1, s0: this.s, ux: (mx - b.bx - this.tx) / this.s, uy: (my - b.by - this.ty) / this.s };
+                } else if (t.length === 1) {
+                    const p = this.local(t[0].clientX, t[0].clientY), now = Date.now();
+                    if (now - this.lastTap < 300 && this.tapPt && Math.hypot(p.x - this.tapPt.x, p.y - this.tapPt.y) < 30) {
+                        e.preventDefault(); this.lastTap = 0; this.touches = null; this.toggleAt(t[0].clientX, t[0].clientY); return;
+                    }
+                    this.touches = { pinch: false, x: p.x, y: p.y, sx: p.x, sy: p.y, t: now, vx: 0, vy: 0, moved: false };
+                    if (this.opts.mode === 'doc' || this.s > 1.01) e.preventDefault();
+                }
+            }
+            onMove(e) {
+                const T = this.touches; if (!T) return;
+                const t = e.touches;
+                if (T.pinch && t.length >= 2) {
+                    e.preventDefault();
+                    const a = this.local(t[0].clientX, t[0].clientY), b2 = this.local(t[1].clientX, t[1].clientY), b = this.box();
+                    const mx = (a.x + b2.x) / 2, my = (a.y + b2.y) / 2;
+                    const ns = Math.max(0.85, Math.min(this.opts.max * 1.15, T.s0 * Math.hypot(a.x - b2.x, a.y - b2.y) / T.d0));
+                    this.s = ns; this.tx = mx - b.bx - T.ux * ns; this.ty = my - b.by - T.uy * ns;
+                    this.apply();
+                } else if (!T.pinch && t.length === 1) {
+                    if (!(this.opts.mode === 'doc' || this.s > 1.01)) return;   // 沒放大：交給外層左右滑
+                    e.preventDefault();
+                    const p = this.local(t[0].clientX, t[0].clientY), now = Date.now(), dt = Math.max(1, now - T.t);
+                    this.tx += p.x - T.x; this.ty += p.y - T.y;
+                    T.vx = 0.8 * ((p.x - T.x) / dt) + 0.2 * T.vx; T.vy = 0.8 * ((p.y - T.y) / dt) + 0.2 * T.vy;
+                    T.x = p.x; T.y = p.y; T.t = now;
+                    if (Math.hypot(p.x - T.sx, p.y - T.sy) > 8) T.moved = true;
+                    this.clamp(); this.apply();
+                }
+            }
+            onEnd(e) {
+                const T = this.touches; if (!T) return;
+                const t = e.touches;
+                if (T.pinch) {
+                    if (t.length === 1) { const p = this.local(t[0].clientX, t[0].clientY); this.touches = { pinch: false, x: p.x, y: p.y, sx: p.x, sy: p.y, t: Date.now(), vx: 0, vy: 0, moved: true }; }
+                    else this.touches = null;
+                    if (this.s < 1 || this.s > this.opts.max) {
+                        const b = this.box(), ns = Math.max(1, Math.min(this.opts.max, this.s));
+                        const cx = b ? b.vw / 2 : null, cy = b ? b.vh / 2 : null;
+                        this.zoomTo(ns, cx, cy, true);
+                    } else { this.clamp(); this.apply(); }
+                    this.lastTap = 0;
+                    return;
+                }
+                if (t.length) return;
+                this.touches = null;
+                if (!T.moved) { this.lastTap = Date.now(); this.tapPt = { x: T.sx, y: T.sy }; return; }
+                this.lastTap = 0;
+                if (Date.now() - T.t > 80) return;
+                let vx = T.vx * 16, vy = T.vy * 16;   // 放手後慣性滑動
+                const step = () => {
+                    vx *= 0.93; vy *= 0.93;
+                    if (Math.abs(vx) < 0.4 && Math.abs(vy) < 0.4) return;
+                    this.tx += vx; this.ty += vy; this.clamp(); this.apply();
+                    this.anim = requestAnimationFrame(step);
+                };
+                if (this.opts.mode === 'doc' || this.s > 1.01) this.anim = requestAnimationFrame(step);
+            }
+            onWheel(e) {
+                const p = this.local(e.clientX, e.clientY);
+                if (e.ctrlKey || this.opts.mode !== 'doc') {
+                    if (this.opts.mode !== 'doc' && !e.ctrlKey && this.s <= 1.01 && Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;   // 觸控板左右滑：換下一張
+                    e.preventDefault();
+                    this.zoomTo(this.s * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002)), p.x, p.y, false);
+                } else {
+                    e.preventDefault();
+                    this.tx -= e.deltaX; this.ty -= e.deltaY; this.clamp(); this.apply();
+                }
+            }
+            onMouseDown(e) {
+                if (e.button !== 0 || !(this.opts.mode === 'doc' || this.s > 1.01)) return;
+                e.preventDefault(); this.drag = { x: e.clientX, y: e.clientY }; this.el.style.cursor = 'grabbing';
+            }
+            onMouseMove(e) {
+                if (!this.drag) return;
+                this.tx += e.clientX - this.drag.x; this.ty += e.clientY - this.drag.y; this.drag = { x: e.clientX, y: e.clientY };
+                this.clamp(); this.apply();
+            }
+            onMouseUp() { if (this.drag) { this.drag = null; this.el.style.cursor = ''; } }
+        }
+        const ZoomPanDirective = {
+            mounted(el, binding) { new ZoomPan(el, binding.value); },
+            unmounted(el) { if (el._zp) el._zp.destroy(); }
+        };
+        app.directive('zoompan', ZoomPanDirective);
         app.component('date-field', DateField);
         app.component('boarding-pass', BoardingPass);
         app.mount('#app');
