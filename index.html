@@ -93,12 +93,16 @@
         #main-scroll { overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
         [class~="overflow-y-auto"] { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
         .glass-header { background: rgba(244, 246, 248, 0.98); border-bottom: 1px solid rgba(0,0,0,0.05); transform: translateZ(0); }
+        .batch-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px 2px; border-radius: 12px; background: #F1F5F9; color: #1E4E79; font-weight: 700; font-size: 10px; }
+        .batch-btn i { font-size: 14px; }
+        .batch-btn:active { transform: scale(0.95); background: #E2E8F0; }
         .glass-nav { background: rgba(255, 255, 255, 0.98); border-top: 1px solid #E2E8F0; transform: translateZ(0); }
         .hide-scrollbar::-webkit-scrollbar { display: none; }
         .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
         
         .tag-outline { color: #64748B; background-color: transparent; border: 1px solid #CBD5E1; padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 0.75rem; margin: 0 6px 6px 0; display: inline-flex; align-items: center; transition: transform 0.1s; }
         .inline-edit-input { background: transparent; border: 1px solid transparent; outline: none; width: 100%; transition: all 0.2s; cursor: pointer; }
+        .todo-text { resize: none; overflow: hidden; display: block; line-height: 20px; min-height: 22px; white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit; }
         .inline-edit-input:focus { background: #F1F5F9; border-bottom: 1px solid #94A3B8; border-radius: 4px; padding-left: 4px; cursor: text; }
         
         .draggable-item { cursor: grab; }
@@ -343,7 +347,10 @@
                             ({{ calculatedDays }} Days)
                         </p>
                     </div>
-                    <button type="button" v-if="currentTab === 'itinerary' && itinerary.length > 1" @click="showSwapModal = true" aria-label="整天對調" class="w-9 h-9 bg-white border border-slate-200 text-slate-500 rounded-full flex items-center justify-center shadow-sm active:scale-95 transition-transform ml-4 shrink-0">
+                    <button type="button" v-if="currentTab === 'itinerary'" @click="toggleSelectMode" aria-label="選取多個行程" class="w-9 h-9 border rounded-full flex items-center justify-center shadow-sm active:scale-95 transition-transform ml-4 shrink-0" :class="sel.on ? 'bg-[#256694] border-[#256694] text-white' : 'bg-white border-slate-200 text-slate-500'">
+                        <i class="fa-solid fa-list-check text-[13px]"></i>
+                    </button>
+                    <button type="button" v-if="currentTab === 'itinerary' && itinerary.length > 1" @click="showSwapModal = true" aria-label="整天對調" class="w-9 h-9 bg-white border border-slate-200 text-slate-500 rounded-full flex items-center justify-center shadow-sm active:scale-95 transition-transform ml-2.5 shrink-0">
                         <i class="fa-solid fa-right-left text-[13px]"></i>
                     </button>
                     <button type="button" v-if="currentTab === 'itinerary'" @click="openAddSpot" class="w-9 h-9 bg-slate-800 text-white rounded-full flex items-center justify-center shadow-md active:scale-95 transition-transform ml-2.5 shrink-0">
@@ -391,7 +398,7 @@
                             </div>
 
                             <!-- 時間軸 -->
-                            <div class="px-3 pb-10">
+                            <div class="px-3" :class="sel.on ? 'pb-64' : 'pb-10'">
                                 <!-- 📌 釘選：不屬於時間軸的項目（SIM 卡、票券、要先看的網站…） -->
                                 <div v-if="itinerary[activeDay].spots.some(x => x.pinned)" class="mb-5 ml-[60px]">
                                     <div class="flex items-center justify-between mb-1.5 pl-0.5">
@@ -400,7 +407,7 @@
                                     </div>
                                     <div class="space-y-2">
                                         <template v-for="(spot, index) in itinerary[activeDay].spots" :key="'pin'+spot.id">
-                                            <div v-if="spot.pinned" @click="handleCardClick(index, $event)" class="bg-white rounded-xl border px-3 py-2 flex items-center cursor-pointer active:scale-[0.99] transition-transform" :style="{ borderColor: currentTheme.line }">
+                                            <div v-if="spot.pinned" @click="handleCardClick(index, $event)" class="bg-white rounded-xl border px-3 py-2 flex items-center cursor-pointer active:scale-[0.99] transition-transform relative" :style="{ borderColor: currentTheme.line }" :class="{ 'opacity-50': sel.on && !sel.ids.includes(spot.id), 'ring-2 ring-[#256694]': sel.on && sel.ids.includes(spot.id) }">
                                                 <i class="fa-solid text-[12px] w-5 text-center shrink-0 mr-2.5" :class="pinIcon(spot)" :style="{ color: currentTheme.accent }"></i>
                                                 <div class="flex-1 min-w-0">
                                                     <div class="flex items-center gap-2">
@@ -449,7 +456,8 @@
                                     
                                     <div :id="'sortable-list-' + activeDay" class="flex flex-col gap-6 relative z-10" :class="{ 'spot-list-dragging': isDraggingSpot }">
                                         <template v-for="(spot, index) in itinerary[activeDay].spots" :key="spot.id">
-                                        <div v-if="!spot.pinned" :data-id="spot.id" class="relative flex items-start group spot-item">
+                                        <div v-if="!spot.pinned" :data-id="spot.id" class="relative flex items-start group spot-item transition-opacity" :class="{ 'opacity-50': sel.on && !sel.ids.includes(spot.id) }">
+                                            <div v-if="sel.on" class="absolute -right-1.5 -top-1.5 z-30 w-6 h-6 rounded-full border-2 flex items-center justify-center pointer-events-none shadow" :class="sel.ids.includes(spot.id) ? 'bg-[#256694] border-white text-white' : 'bg-white border-slate-300 text-transparent'"><i class="fa-solid fa-check text-[10px]"></i></div>
                                             <!-- 左滑後露出的刪除鍵 -->
                                             <button v-if="swipeOffset(spot.id) < 0" type="button" @click.stop="deleteSpot(activeDay, index)"
                                                     class="absolute right-0 top-0 bottom-0 w-[84px] rounded-xl bg-[#E5484D] text-white flex flex-col items-center justify-center text-[11px] font-bold active:brightness-90">
@@ -597,6 +605,30 @@
                                     <i class="fa-solid fa-map-location-dot text-4xl mb-3 text-slate-300"></i>
                                     <p class="text-sm">這一天還沒有行程喔！<br>點擊右上角「+」開始排行程吧。</p>
                                 </div>
+
+                                <!-- 🔀 備案 Plan B：不算記帳、不上地圖，要用時再換上去 -->
+                                <div class="mt-10 ml-[60px]">
+                                    <div class="flex items-center justify-between mb-2 pl-0.5">
+                                        <button type="button" @click="backupsOpen = !backupsOpen" class="text-[11px] font-bold tracking-widest text-slate-500 flex items-center active:opacity-60">
+                                            <i class="fa-solid fa-shuffle mr-1.5 text-[10px] text-[#256694]"></i>備案 Plan B
+                                            <span v-if="dayBackups.length" class="ml-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#256694] text-white text-[10px] flex items-center justify-center">{{ dayBackups.length }}</span>
+                                            <i class="fa-solid ml-1.5 text-[9px] text-slate-400" :class="backupsOpen ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+                                        </button>
+                                        <button type="button" @click="openAddSpotTo('backups')" class="text-[10px] font-bold text-slate-400 active:opacity-60"><i class="fa-solid fa-plus text-[8px] mr-0.5"></i>新增備案</button>
+                                    </div>
+                                    <template v-if="backupsOpen">
+                                        <p v-if="!dayBackups.length" class="text-[10px] font-bold text-slate-300 leading-relaxed pl-0.5">天氣不好或行程有變時的替代方案放這裡。不算進記帳、不顯示在地圖，要用時按「改走這個」換上去。</p>
+                                        <div v-for="(b, bi) in dayBackups" :key="'bk' + b.id" class="bg-white/80 rounded-xl border border-dashed border-slate-300 pl-3 pr-1.5 py-2 mb-2 flex items-center">
+                                            <div class="flex-1 min-w-0 cursor-pointer" @click="openHeldDetail('backups', bi)">
+                                                <p class="text-[13px] font-bold text-slate-700 truncate flex items-center"><span class="inline-block w-2 h-2 rounded-full mr-1.5 shrink-0" :style="{ backgroundColor: getSpotColor(b.type) }"></span><span class="truncate">{{ b.name || '未命名行程' }}</span></p>
+                                                <p class="text-[10px] font-bold text-slate-400 truncate mt-0.5 pl-3.5">{{ spotTimeLabel(b) }}<span v-if="spotTimeLabel(b) && b.location">・</span>{{ b.location }}</p>
+                                            </div>
+                                            <button type="button" @click="openActivate(bi)" class="ml-2 shrink-0 text-[11px] font-bold text-white bg-[#256694] rounded-lg px-2.5 py-1.5 active:scale-95 shadow-sm">改走這個</button>
+                                            <button type="button" @click="backupToPocket(bi)" class="w-8 h-8 shrink-0 text-slate-400 active:text-slate-600" title="移到口袋名單"><i class="fa-regular fa-bookmark text-[13px]"></i></button>
+                                            <button type="button" @click="deleteBackup(bi)" class="w-7 h-8 shrink-0 text-slate-300 active:text-[#E5484D]" title="刪除"><i class="fa-regular fa-trash-can text-[12px]"></i></button>
+                                        </div>
+                                    </template>
+                                </div>
                             </div>
                         </div>
                         <div class="h-10"></div>
@@ -663,23 +695,23 @@
                                         </div>
                                         <div v-show="!sub.collapsed" class="bg-white mx-1.5 mb-1.5 rounded-lg px-3">
                                             <div :id="'todo-items-list-' + cIdx + '-' + sIdx">
-                                                <div v-for="(item, iIdx) in sub.items" :key="item.id" v-show="!(hideDoneTodos && (item.done || item.cancelled))" class="todo-item flex items-center py-2.5 border-b border-slate-100">
+                                                <div v-for="(item, iIdx) in sub.items" :key="item.id" v-show="!(hideDoneTodos && (item.done || item.cancelled))" class="todo-item flex items-start py-2.5 border-b border-slate-100">
                                                     <button type="button" @click="tapTodo(item)" @pointerdown="pressTodoStart(item)" @pointerup="pressTodoEnd" @pointerleave="pressTodoEnd" @pointercancel="pressTodoEnd" @contextmenu.prevent
-                                                            class="w-[20px] h-[20px] rounded-[5px] border-[1.5px] flex items-center justify-center shrink-0 mr-3 transition-all duration-200 select-none" style="-webkit-touch-callout: none;"
+                                                            class="w-[20px] h-[20px] rounded-[5px] border-[1.5px] flex items-center justify-center shrink-0 mr-3 mt-px transition-colors duration-150 select-none" style="-webkit-touch-callout: none;"
                                                             :style="item.cancelled ? { backgroundColor: '#94A3B8', borderColor: '#94A3B8' } : (item.done ? { backgroundColor: currentTheme.accent, borderColor: currentTheme.accent } : { borderColor: '#CBD5E1', backgroundColor: '#fff' })">
                                                         <i v-if="item.cancelled" class="fa-solid fa-xmark text-[10px] text-white"></i>
                                                         <i v-else-if="item.done" class="fa-solid fa-check text-[9px]" :style="{ color: currentTheme.onAccent }"></i>
                                                     </button>
-                                                    <input type="text" v-model="item.text" class="inline-edit-input text-[14px] min-w-0 flex-1 truncate transition-colors" :class="item.cancelled ? 'text-slate-300 line-through decoration-slate-400' : (item.done ? 'text-slate-300 line-through' : 'text-slate-700')">
-                                                    <span v-if="item.cancelled" class="text-[9px] font-bold text-slate-400 bg-slate-100 rounded px-1.5 py-0.5 shrink-0 mr-1">取消</span>
-                                                    <button type="button" @click.stop="removeTodoItem(cIdx, sIdx, iIdx)" class="text-slate-200 hover:text-red-400 w-7 h-7 flex items-center justify-center shrink-0"><i class="fa-solid fa-xmark text-[11px]"></i></button>
-                                                    <i class="fa-solid fa-grip-lines text-slate-200 item-drag-handle w-5 h-7 flex items-center justify-center shrink-0 cursor-grab text-[11px]"></i>
+                                                    <textarea v-model="item.text" v-autogrow="item.text" rows="1" enterkeyhint="done" @keydown.enter="onTodoItemEnter" class="inline-edit-input todo-text text-[14px] min-w-0 flex-1" :class="item.cancelled ? 'text-slate-300 line-through decoration-slate-400' : (item.done ? 'text-slate-300 line-through' : 'text-slate-700')"></textarea>
+                                                    <span v-if="item.cancelled" class="text-[9px] font-bold text-slate-400 bg-slate-100 rounded px-1.5 py-0.5 shrink-0 mr-1 mt-0.5">取消</span>
+                                                    <button type="button" @click.stop="removeTodoItem(cIdx, sIdx, iIdx)" class="text-slate-200 hover:text-red-400 w-7 h-7 -mt-1 flex items-center justify-center shrink-0"><i class="fa-solid fa-xmark text-[11px]"></i></button>
+                                                    <i class="fa-solid fa-grip-lines text-slate-200 item-drag-handle w-5 h-7 -mt-1 flex items-center justify-center shrink-0 cursor-grab text-[11px]"></i>
                                                 </div>
                                             </div>
                                             <!-- 新增項目 -->
-                                            <div class="flex items-center py-2.5">
-                                                <span class="w-[20px] h-[20px] rounded-[5px] border-[1.5px] border-dashed flex items-center justify-center shrink-0 mr-3" :style="{ borderColor: currentTheme.line, color: currentTheme.accent2 }"><i class="fa-solid fa-plus text-[8px]"></i></span>
-                                                <input type="text" v-model="sub.newItemText" @keydown.enter="onTodoEnter($event, cIdx, sIdx)" @focus="typingTodo = true" @blur="onTodoBlur" enterkeyhint="enter" placeholder="新增項目（長按方框可打叉）" class="flex-1 min-w-0 bg-transparent text-[14px] outline-none placeholder:text-slate-300 text-slate-700">
+                                            <div class="flex items-start py-2.5">
+                                                <span class="w-[20px] h-[20px] rounded-[5px] border-[1.5px] border-dashed flex items-center justify-center shrink-0 mr-3 mt-px" :style="{ borderColor: currentTheme.line, color: currentTheme.accent2 }"><i class="fa-solid fa-plus text-[8px]"></i></span>
+                                                <textarea v-model="sub.newItemText" v-autogrow="sub.newItemText" rows="1" @keydown.enter="onTodoEnter($event, cIdx, sIdx)" @focus="typingTodo = true" @blur="onTodoBlur" enterkeyhint="enter" placeholder="新增項目（長按方框可打叉）" class="todo-text flex-1 min-w-0 bg-transparent text-[14px] outline-none placeholder:text-slate-300 text-slate-700"></textarea>
                                                 <button v-if="sub.newItemText && sub.newItemText.trim()" type="button" @click.stop="addTodoItem(cIdx, sIdx)" class="text-[11px] font-bold text-white px-2.5 py-1 rounded-full shrink-0 active:scale-95" :style="{ backgroundColor: currentTheme.accent, color: currentTheme.onAccent }">加入</button>
                                             </div>
                                         </div>
@@ -774,6 +806,29 @@
                                 <div v-if="tripInfo.overviewMaps.length > 1" class="flex justify-center gap-1.5 mt-1">
                                     <button type="button" v-for="(m, mi) in tripInfo.overviewMaps" :key="'ovd'+mi" @click="scrollOverviewTo(mi)" class="h-1.5 rounded-full transition-all" :class="mi === ovIdx ? 'w-4 bg-[#256694]' : 'w-1.5 bg-slate-300'"></button>
                                 </div>
+                            </div>
+                        </div>
+
+                        <!-- 🔖 口袋名單：想去、還沒決定哪天 -->
+                        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 mb-6">
+                            <div class="flex items-center justify-between mb-3">
+                                <div class="flex items-center space-x-3 text-slate-700">
+                                    <i class="fa-solid fa-bookmark text-xl text-[#256694]"></i>
+                                    <h3 class="font-bold text-lg">口袋名單</h3>
+                                    <span v-if="pocket.length" class="text-[12px] font-bold text-slate-400">{{ pocket.length }}</span>
+                                </div>
+                                <button type="button" @click="openAddSpotTo('pocket')" :disabled="!itinerary.length" class="text-[10px] font-bold text-slate-500 bg-slate-50 px-2.5 py-1.5 rounded-md border border-slate-200 active:scale-95 flex items-center shadow-sm disabled:opacity-40">
+                                    <i class="fa-solid fa-plus mr-1"></i> 新增
+                                </button>
+                            </div>
+                            <p v-if="!pocket.length" class="text-[11px] font-bold text-slate-400 leading-relaxed bg-slate-50 rounded-xl px-3.5 py-3">想去但還沒決定哪天的地方放這裡。不算進記帳、不顯示在地圖；哪天多出時間，按「排進」就能放進那天。</p>
+                            <div v-for="(sp, pi) in pocket" :key="'pk' + sp.id" class="flex items-center py-2.5 border-b border-slate-100 last:border-0">
+                                <div class="flex-1 min-w-0 cursor-pointer" @click="openHeldDetail('pocket', pi)">
+                                    <p class="text-[14px] font-bold text-slate-700 truncate flex items-center"><span class="inline-block w-2 h-2 rounded-full mr-2 shrink-0" :style="{ backgroundColor: getSpotColor(sp.type) }"></span><span class="truncate">{{ sp.name || '未命名行程' }}</span></p>
+                                    <p v-if="sp.location || spotTimeLabel(sp)" class="text-[10px] font-bold text-slate-400 truncate mt-0.5 pl-4">{{ spotTimeLabel(sp) }}<span v-if="spotTimeLabel(sp) && sp.location">・</span>{{ sp.location }}</p>
+                                </div>
+                                <button type="button" @click="pk = { open: true, idx: pi, asBackup: false }" class="ml-2 shrink-0 text-[11px] font-bold text-white bg-[#256694] rounded-lg px-2.5 py-1.5 active:scale-95 shadow-sm">排進</button>
+                                <button type="button" @click="deletePocket(pi)" class="w-8 h-8 shrink-0 text-slate-300 active:text-[#E5484D]" title="刪除"><i class="fa-regular fa-trash-can text-[12px]"></i></button>
                             </div>
                         </div>
 
@@ -1096,6 +1151,28 @@
                 </main>
 
                 <!-- Bottom Navigation Bar -->
+                <!-- ☑️ 選取模式：批次移動／複製／互換 -->
+                <div v-if="sel.on && currentTab === 'itinerary'" class="fixed bottom-0 w-full max-w-[430px] z-[36] px-3" style="bottom: calc(max(calc(env(safe-area-inset-bottom, 0px) - 10px), 6px) + 64px);">
+                    <div class="bg-white rounded-2xl shadow-[0_12px_32px_rgba(15,23,42,0.22)] border border-slate-200 p-3 animate-pop-in">
+                        <div class="flex items-center mb-2.5">
+                            <p class="text-[13px] font-bold text-slate-700 shrink-0">已選 <span class="text-[#256694] text-[16px] font-sans">{{ sel.ids.length }}</span> 個</p>
+                            <div class="flex-1 flex justify-end gap-1 flex-wrap ml-2">
+                                <button type="button" v-for="c in timeChips" :key="'sc'+c.k" @click="sel.ids = toggleBucketIn(sel.ids, itinerary[activeDay], c.k)" :disabled="!bucketIds(itinerary[activeDay], c.k).length"
+                                        class="text-[11px] font-bold px-2 py-1 rounded-full border disabled:opacity-30" :class="bucketAllIn(sel.ids, itinerary[activeDay], c.k) ? 'bg-[#256694] text-white border-[#256694]' : 'bg-white text-slate-600 border-slate-200'">{{ c.t }}</button>
+                                <button type="button" v-if="sel.ids.length" @click="sel.ids = []" class="text-[11px] font-bold px-2 py-1 rounded-full text-slate-400">清除</button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-5 gap-1.5">
+                            <button type="button" @click="openBatch('move')" class="batch-btn"><i class="fa-solid fa-arrow-right-to-bracket"></i><span>移到</span></button>
+                            <button type="button" @click="openBatch('copy')" class="batch-btn"><i class="fa-regular fa-copy"></i><span>複製到</span></button>
+                            <button type="button" @click="openBatch('swap')" class="batch-btn"><i class="fa-solid fa-arrow-right-arrow-left"></i><span>兩天互換</span></button>
+                            <button type="button" @click="batchToList('backups')" class="batch-btn"><i class="fa-solid fa-shuffle"></i><span>放備案</span></button>
+                            <button type="button" @click="batchToList('pocket')" class="batch-btn"><i class="fa-regular fa-bookmark"></i><span>口袋名單</span></button>
+                        </div>
+                        <button type="button" @click="toggleSelectMode" class="w-full mt-2 py-2 text-[12px] font-bold text-slate-500 bg-slate-50 rounded-xl active:bg-slate-100">完成</button>
+                    </div>
+                </div>
+
                 <nav class="glass-nav fixed bottom-0 w-full max-w-[430px] z-30 px-8 flex justify-between items-start" style="padding-top: 14px; padding-bottom: max(calc(env(safe-area-inset-bottom, 0px) - 10px), 6px);">
                     <button type="button" @click="currentTab = 'itinerary'" class="flex flex-col items-center justify-start w-14 transition-colors" :class="currentTab === 'itinerary' ? 'text-[#1e293b]' : 'text-slate-400'">
                         <i class="fa-solid fa-map-location-dot text-[17px] mb-[3px] transition-transform" :class="{'scale-110': currentTab === 'itinerary'}"></i>
@@ -2479,7 +2556,7 @@
                                     <input type="text" v-model.trim="tripInfo.aiApiKey" placeholder="AIza…（有填就直接用這把，不經過 AI Logic）" autocomplete="off" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 text-[12px] font-sans outline-none">
                                     <p v-if="!sync.enabled && !tripInfo.aiApiKey" class="text-[11px] font-bold text-[#9E0E26] mt-2">要先開啟上面的「雲端同步」，或填入 Gemini API 金鑰</p>
                                     <p v-else class="text-[10px] font-bold text-slate-400 mt-2">金鑰會同步給旅伴，旅伴不用再設定。</p>
-                                    <p class="text-[10px] font-bold text-slate-300 mt-1 font-sans">App 版本 54</p>
+                                    <p class="text-[10px] font-bold text-slate-300 mt-1 font-sans">App 版本 56（tokyo-trip-2026_v6）</p>
                                 </div>
                             </div>
 
@@ -2687,6 +2764,115 @@
                     </div>
                 </div>
 
+                <!-- 批次：移到／複製到／兩天互換 -->
+                <div v-if="bm.open && itinerary[activeDay]" @click.self="bm.open = false" class="fixed inset-0 z-[85] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+                    <div class="bg-white w-full max-w-[400px] rounded-[22px] max-h-[82vh] flex flex-col overflow-hidden animate-pop-in shadow-2xl">
+                        <div class="px-5 pt-5 pb-3 border-b border-slate-100 shrink-0 relative">
+                            <button type="button" @click="bm.open = false" class="absolute top-4 right-4 w-8 h-8 bg-slate-50 rounded-full text-slate-500 flex justify-center items-center"><i class="fa-solid fa-xmark"></i></button>
+                            <template v-if="bm.step === 'day'">
+                                <h3 class="text-base font-bold text-slate-800">{{ bm.mode === 'move' ? '移到哪一天？' : bm.mode === 'copy' ? '複製到哪一天？' : '要跟哪一天互換？' }}</h3>
+                                <p class="text-[11px] font-bold text-slate-400 mt-1 pr-8 leading-relaxed">{{ itinerary[activeDay].label }} 選了 {{ sel.ids.length }} 個行程。{{ bm.mode === 'copy' ? '費用不會一起複製，避免重複記帳。' : '時間不變，會照時間排進那一天。' }}</p>
+                            </template>
+                            <template v-else-if="itinerary[bm.target]">
+                                <button type="button" @click="bm.step = 'day'" class="text-[11px] font-bold text-slate-400 mb-1 active:opacity-60"><i class="fa-solid fa-chevron-left text-[9px] mr-1"></i>換一天</button>
+                                <h3 class="text-base font-bold text-slate-800">{{ itinerary[bm.target].label }}（{{ itinerary[bm.target].shortDate }}）要換過來哪些？</h3>
+                                <p class="text-[11px] font-bold text-slate-400 mt-1 pr-8 leading-relaxed">勾選的會換到 {{ itinerary[activeDay].label }}；{{ itinerary[activeDay].label }} 選的 {{ sel.ids.length }} 個會換到這天。可以不選（等於單純移過去）。</p>
+                                <div class="flex gap-1 mt-2.5 flex-wrap">
+                                    <button type="button" v-for="c in timeChips" :key="'bc'+c.k" @click="bm.otherIds = toggleBucketIn(bm.otherIds, itinerary[bm.target], c.k)" :disabled="!bucketIds(itinerary[bm.target], c.k).length"
+                                            class="text-[11px] font-bold px-2.5 py-1 rounded-full border disabled:opacity-30" :class="bucketAllIn(bm.otherIds, itinerary[bm.target], c.k) ? 'bg-[#256694] text-white border-[#256694]' : 'bg-white text-slate-600 border-slate-200'">{{ c.t }}</button>
+                                </div>
+                            </template>
+                        </div>
+                        <div v-if="bm.step === 'day'" class="overflow-y-auto hide-scrollbar p-3 space-y-1.5">
+                            <button type="button" v-for="(day, idx) in itinerary" :key="'bm'+idx" v-show="bm.mode === 'copy' || idx !== activeDay" @click="batchPickDay(idx)"
+                                    class="w-full text-left flex items-center px-3 py-3 rounded-xl border border-slate-100 hover:bg-slate-50 active:bg-slate-100">
+                                <div class="w-[46px] shrink-0">
+                                    <p class="text-[10px] font-bold text-slate-400">{{ day.label }}</p>
+                                    <p class="text-[14px] font-serif font-bold text-slate-800 leading-tight">{{ day.shortDate }}</p>
+                                </div>
+                                <div class="flex-1 min-w-0 ml-2">
+                                    <p class="text-[13px] font-bold text-slate-800 truncate">{{ (day.hero && day.hero.title) || '自由活動' }}<span v-if="idx === activeDay" class="ml-1.5 text-[10px] text-[#3F7FB0]">（目前這天）</span></p>
+                                    <p class="text-[10px] font-bold text-slate-400 truncate">{{ (day.spots || []).length }} 個行程<span v-if="(day.backups || []).length">・備案 {{ day.backups.length }}</span></p>
+                                </div>
+                                <i class="fa-solid fa-chevron-right text-[11px] text-[#3F7FB0] ml-2 shrink-0"></i>
+                            </button>
+                        </div>
+                        <template v-else-if="itinerary[bm.target]">
+                            <div class="overflow-y-auto hide-scrollbar p-3 space-y-1.5 flex-1">
+                                <p v-if="!(itinerary[bm.target].spots || []).length" class="text-center text-[12px] font-bold text-slate-400 py-8">這天還沒有行程</p>
+                                <button type="button" v-for="sp in itinerary[bm.target].spots" :key="'bo'+sp.id" @click="bm.otherIds = toggleId(bm.otherIds, sp.id)"
+                                        class="w-full text-left flex items-center px-3 py-2.5 rounded-xl border" :class="bm.otherIds.includes(sp.id) ? 'border-[#256694] bg-[#256694]/5' : 'border-slate-100'">
+                                    <span class="w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mr-2.5" :class="bm.otherIds.includes(sp.id) ? 'bg-[#256694] border-[#256694] text-white' : 'border-slate-300 text-transparent'"><i class="fa-solid fa-check text-[9px]"></i></span>
+                                    <span class="w-11 shrink-0 text-[12px] font-bold text-slate-500 font-sans">{{ sp.pinned ? '釘選' : (spotTime(sp) || '—') }}</span>
+                                    <span class="flex-1 min-w-0 text-[13px] font-bold text-slate-700 truncate">{{ sp.name || '未命名行程' }}</span>
+                                </button>
+                            </div>
+                            <div class="p-3 border-t border-slate-100 shrink-0">
+                                <button type="button" @click="runSwap" class="w-full py-3 rounded-xl bg-[#256694] text-white text-[14px] font-bold active:scale-[0.98] shadow-sm">
+                                    <i class="fa-solid fa-arrow-right-arrow-left mr-1.5"></i>互換（{{ sel.ids.length }} ⇄ {{ bm.otherIds.length }}）
+                                </button>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- 備案：改走這個 -->
+                <div v-if="act.open && itinerary[activeDay] && dayBackups[act.idx]" @click.self="act.open = false" class="fixed inset-0 z-[85] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+                    <div class="bg-white w-full max-w-[400px] rounded-[22px] max-h-[82vh] flex flex-col overflow-hidden animate-pop-in shadow-2xl">
+                        <div class="px-5 pt-5 pb-3 border-b border-slate-100 shrink-0 relative">
+                            <button type="button" @click="act.open = false" class="absolute top-4 right-4 w-8 h-8 bg-slate-50 rounded-full text-slate-500 flex justify-center items-center"><i class="fa-solid fa-xmark"></i></button>
+                            <h3 class="text-base font-bold text-slate-800 pr-8">改走「{{ dayBackups[act.idx].name || '備案' }}」</h3>
+                            <p class="text-[11px] font-bold text-slate-400 mt-1 pr-8 leading-relaxed">要換掉今天哪些行程？換掉的會收進備案，之後還能換回來。可以不選（直接加進今天）。</p>
+                            <div class="flex gap-1 mt-2.5 flex-wrap">
+                                <button type="button" v-for="c in timeChips" :key="'ac'+c.k" @click="act.ids = toggleBucketIn(act.ids, itinerary[activeDay], c.k)" :disabled="!bucketIds(itinerary[activeDay], c.k).length"
+                                        class="text-[11px] font-bold px-2.5 py-1 rounded-full border disabled:opacity-30" :class="bucketAllIn(act.ids, itinerary[activeDay], c.k) ? 'bg-[#256694] text-white border-[#256694]' : 'bg-white text-slate-600 border-slate-200'">{{ c.t }}</button>
+                            </div>
+                        </div>
+                        <div class="overflow-y-auto hide-scrollbar p-3 space-y-1.5 flex-1">
+                            <p v-if="!itinerary[activeDay].spots.length" class="text-center text-[12px] font-bold text-slate-400 py-8">今天還沒有其他行程</p>
+                            <button type="button" v-for="sp in itinerary[activeDay].spots" :key="'ao'+sp.id" @click="act.ids = toggleId(act.ids, sp.id)"
+                                    class="w-full text-left flex items-center px-3 py-2.5 rounded-xl border" :class="act.ids.includes(sp.id) ? 'border-[#256694] bg-[#256694]/5' : 'border-slate-100'">
+                                <span class="w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mr-2.5" :class="act.ids.includes(sp.id) ? 'bg-[#256694] border-[#256694] text-white' : 'border-slate-300 text-transparent'"><i class="fa-solid fa-check text-[9px]"></i></span>
+                                <span class="w-11 shrink-0 text-[12px] font-bold text-slate-500 font-sans">{{ sp.pinned ? '釘選' : (spotTime(sp) || '—') }}</span>
+                                <span class="flex-1 min-w-0 text-[13px] font-bold text-slate-700 truncate">{{ sp.name || '未命名行程' }}</span>
+                            </button>
+                        </div>
+                        <div class="p-3 border-t border-slate-100 shrink-0">
+                            <button type="button" @click="doActivate" class="w-full py-3 rounded-xl bg-[#256694] text-white text-[14px] font-bold active:scale-[0.98] shadow-sm">
+                                {{ act.ids.length ? `換掉 ${act.ids.length} 個，改走這個` : '加進今天的行程' }}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 口袋名單：排進哪一天 -->
+                <div v-if="pk.open && pocket[pk.idx]" @click.self="pk.open = false" class="fixed inset-0 z-[85] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+                    <div class="bg-white w-full max-w-[400px] rounded-[22px] max-h-[80vh] flex flex-col overflow-hidden animate-pop-in shadow-2xl">
+                        <div class="px-5 pt-5 pb-3 border-b border-slate-100 shrink-0 relative">
+                            <button type="button" @click="pk.open = false" class="absolute top-4 right-4 w-8 h-8 bg-slate-50 rounded-full text-slate-500 flex justify-center items-center"><i class="fa-solid fa-xmark"></i></button>
+                            <h3 class="text-base font-bold text-slate-800 pr-8">「{{ pocket[pk.idx].name || '未命名行程' }}」排到哪一天？</h3>
+                            <div class="mt-3 grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl">
+                                <button type="button" @click="pk.asBackup = false" class="py-2 rounded-lg text-[12px] font-bold" :class="!pk.asBackup ? 'bg-white text-[#1E4E79] shadow-sm' : 'text-slate-500'">放進行程</button>
+                                <button type="button" @click="pk.asBackup = true" class="py-2 rounded-lg text-[12px] font-bold" :class="pk.asBackup ? 'bg-white text-[#1E4E79] shadow-sm' : 'text-slate-500'">放進那天的備案</button>
+                            </div>
+                        </div>
+                        <div class="overflow-y-auto hide-scrollbar p-3 space-y-1.5">
+                            <button type="button" v-for="(day, idx) in itinerary" :key="'pk'+idx" @click="pocketPlace(idx)"
+                                    class="w-full text-left flex items-center px-3 py-3 rounded-xl border border-slate-100 hover:bg-slate-50 active:bg-slate-100">
+                                <div class="w-[46px] shrink-0">
+                                    <p class="text-[10px] font-bold text-slate-400">{{ day.label }}</p>
+                                    <p class="text-[14px] font-serif font-bold text-slate-800 leading-tight">{{ day.shortDate }}</p>
+                                </div>
+                                <div class="flex-1 min-w-0 ml-2">
+                                    <p class="text-[13px] font-bold text-slate-800 truncate">{{ (day.hero && day.hero.title) || '自由活動' }}<span v-if="idx === activeDay" class="ml-1.5 text-[10px] text-[#3F7FB0]">（目前這天）</span></p>
+                                    <p class="text-[10px] font-bold text-slate-400 truncate">{{ (day.spots || []).length }} 個行程<span v-if="(day.backups || []).length">・備案 {{ day.backups.length }}</span></p>
+                                </div>
+                                <i class="fa-solid fa-plus text-[11px] text-[#3F7FB0] ml-2 shrink-0"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- 單一行程：移動或複製到其他天 -->
                 <div v-if="moveSpot.open && itinerary[activeDay]" @click.self="moveSpot.open = false" class="fixed inset-0 z-[85] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
                     <div class="bg-white w-full max-w-[400px] rounded-[22px] max-h-[80vh] flex flex-col overflow-hidden animate-pop-in shadow-2xl">
@@ -2699,6 +2885,10 @@
                                 <button type="button" @click="moveSpot.mode = 'copy'" class="py-2 rounded-lg text-[12px] font-bold transition-colors" :class="moveSpot.mode === 'copy' ? 'bg-white text-[#1E4E79] shadow-sm' : 'text-slate-500'"><i class="fa-regular fa-copy mr-1"></i>複製一份</button>
                             </div>
                             <p class="text-[10px] font-bold text-slate-400 mt-2 leading-relaxed">{{ moveSpot.mode === 'move' ? '原本這天的行程會移走，放到選的那一天。' : '原本的保留，在選的那一天多一份（費用不會一起複製，避免重複記帳）。' }}</p>
+                            <div v-if="moveSpot.mode === 'move'" class="grid grid-cols-2 gap-2 mt-2.5">
+                                <button type="button" @click="moveSpotToList('backups')" class="py-2 rounded-xl border border-dashed border-slate-300 text-[12px] font-bold text-[#1E4E79] active:bg-slate-50"><i class="fa-solid fa-shuffle mr-1"></i>放到這天備案</button>
+                                <button type="button" @click="moveSpotToList('pocket')" class="py-2 rounded-xl border border-dashed border-slate-300 text-[12px] font-bold text-[#1E4E79] active:bg-slate-50"><i class="fa-regular fa-bookmark mr-1"></i>放到口袋名單</button>
+                            </div>
                         </div>
                         <div class="overflow-y-auto hide-scrollbar p-3 space-y-1.5">
                             <button type="button" v-for="(day, idx) in itinerary" :key="'mv'+idx" v-show="moveSpot.mode === 'copy' || idx !== activeDay" @click="moveSpotToDay(idx)"
@@ -2709,7 +2899,7 @@
                                 </div>
                                 <div class="flex-1 min-w-0 ml-2">
                                     <p class="text-[13px] font-bold text-slate-800 truncate">{{ (day.hero && day.hero.title) || '自由活動' }}<span v-if="idx === activeDay" class="ml-1.5 text-[10px] text-[#3F7FB0]">（目前這天）</span></p>
-                                    <p class="text-[10px] font-bold text-slate-400 truncate">{{ (day.spots || []).length }} 個行程</p>
+                                    <p class="text-[10px] font-bold text-slate-400 truncate">{{ (day.spots || []).length }} 個行程<span v-if="(day.backups || []).length">・備案 {{ day.backups.length }}</span></p>
                                 </div>
                                 <i :class="'fa-solid ' + (moveSpot.mode === 'move' ? 'fa-arrow-right' : 'fa-plus') + ' text-[11px] text-[#3F7FB0] ml-2 shrink-0'"></i>
                             </button>
@@ -2901,6 +3091,7 @@
         // 請瀏覽器把資料標記為「持久保存」，降低被系統清除的機率
         try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 
+        let _lsLast = 0, _lsTimer = null;
         async function saveToDB(key, val) {
             if (window.__PRELOADED_STATE__) return;
             let ok = false;
@@ -2909,24 +3100,23 @@
                 if (db) {
                     await new Promise((resolve, reject) => {
                         const tx = db.transaction('store', 'readwrite');
-                        tx.objectStore('store').put(val, key);
+                        try { tx.objectStore('store').put(val, key); } catch (err) { reject(err); }
                         tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error);
                     });
                     ok = true;
                 }
             } catch (e) { console.warn('IndexedDB save failed', e); }
-            // 備援：localStorage（照片太多超過容量時，改存不含照片的版本）
-            try {
-                const json = JSON.stringify({ savedAt: Date.now(), data: val });
-                try { localStorage.setItem(LS_KEY, json); }
-                catch (e) {
-                    const lite = JSON.parse(JSON.stringify(val));
-                    (lite.itinerary || []).forEach(d => (d.spots || []).forEach(sp => { sp.images = []; sp.files = []; sp.coverImage = ''; }));
-                    if (lite.tripInfo && Array.isArray(lite.tripInfo.overviewMaps)) lite.tripInfo.overviewMaps = lite.tripInfo.overviewMaps.map(m => Object.assign({}, m, { url: '' }));
-                    try { localStorage.setItem(LS_KEY, JSON.stringify({ savedAt: Date.now(), data: lite, lite: true })); } catch (e2) {}
-                }
-            } catch (e) {}
-            return ok;
+            // 備援：localStorage 只存「不含照片」的輕量版，而且 20 秒最多存一次（每次都存整包會讓畫面卡頓）
+            const writeLS = () => {
+                try {
+                    const json = JSON.stringify({ savedAt: Date.now(), data: val, lite: true }, (k, v) => (typeof v === 'string' && v.length > 1500 && v.startsWith('data:')) ? '' : v);
+                    localStorage.setItem(LS_KEY, json);
+                } catch (e) {}
+                _lsLast = Date.now();
+            };
+            clearTimeout(_lsTimer);
+            if (!ok || Date.now() - _lsLast > 20000) writeLS();
+            else _lsTimer = setTimeout(writeLS, 20000);            return ok;
         }
 
         async function loadFromDB(key) {
@@ -3194,7 +3384,7 @@
                     sortableInstances: {},
                     isDraggingSpot: false, justDraggedSpot: false, typingTodo: false, lightbox: { open: false, list: [], idx: 0, editable: false }, galleryDragging: false, imgRatios: {}, tipsEditing: false, tipsDraft: '', openRc: {}, photoSync: { busy: false, error: '', lastMsg: '' }, receipt: { open: false, phase: '', target: 'new', img: '', b64: '', error: '', errorDetail: '', split: false, splitWith: [], splitMode: 'even', splitAmounts: {}, data: null, amount: '', dayIdx: 0, spotIdx: -1, mode: 'new', category: '', payer: '', method: '信用卡', zoom: false }, swipe: { id: null, open: null, offset: 0, active: false }, undoDelete: null, justSwiped: false,
                     showExpenseDetail: false, expenseDetailKey: '',
-                    showSwapModal: false, ovIdx: 0, ovBusy: false, moveSpot: { open: false, mode: 'move' }, toastMsg: '', showSettleDetail: false, airlineGroups: AIRLINE_GROUPS, photoDrag: { obj: null },
+                    showSwapModal: false, pocket: [], sel: { on: false, ids: [] }, bm: { open: false, mode: 'move', step: 'day', target: null, otherIds: [] }, act: { open: false, idx: -1, ids: [] }, pk: { open: false, idx: -1, asBackup: false }, backupsOpen: true, tempHold: null, addTarget: null, timeChips: [{ k: 'am', t: '上午' }, { k: 'pm', t: '下午' }, { k: 'eve', t: '晚上' }, { k: 'all', t: '全選' }], ovIdx: 0, ovBusy: false, moveSpot: { open: false, mode: 'move' }, toastMsg: '', showSettleDetail: false, airlineGroups: AIRLINE_GROUPS, photoDrag: { obj: null },
                     sync: { enabled: false, config: null, code: '', status: 'off', lastAt: 0, error: '', deviceId: '', joining: false }, syncConfigText: '', syncInviteText: '', isApplyingRemote: false,
                     konbiniBrands: ['7-11', '全家', 'LAWSON'],
                     konbiniSuggestions: [
@@ -3215,6 +3405,7 @@
                 }
             },
             computed: {
+                dayBackups() { const d = this.itinerary[this.activeDay]; return (d && d.backups) || []; },
                 moveSpotName() { const d = this.itinerary[this.activeDay]; const sp = d && d.spots ? d.spots[this.selectedSpotIndex] : null; return (sp && sp.name) || '這個行程'; },
                 startYear() { return this.tripInfo.startDate ? this.tripInfo.startDate.substring(0, 4) : '2026'; },
                 endYear() { return this.tripInfo.endDate ? this.tripInfo.endDate.substring(0, 4) : this.startYear; },
@@ -3305,7 +3496,7 @@
                 },
                 photoCounts() {
                     let mine = 0, missing = 0;
-                    this.itinerary.forEach(d => {
+                    this.mediaDays().forEach(d => {
                         if (d.hero && d.hero.pid) { if (d.hero.image) mine++; else missing++; }
                         (d.spots || []).forEach(sp => (sp.images || []).forEach(i => { if (i && i.pid) { if (i.url) mine++; else missing++; } }));
                         (d.spots || []).forEach(sp => (sp.files || []).forEach(f => { if (f && f.fid) { if (f.url) mine++; else missing++; } }));
@@ -3474,6 +3665,7 @@
             watch: {
                 tripInfo: { handler() { this.autoSave(); }, deep: true },
                 itinerary: { handler() { this.autoSave(); }, deep: true },
+                pocket: { handler() { this.autoSave(); }, deep: true },
                 todoCategories: { handler() { this.autoSave(); }, deep: true },
                 settings: { handler() { this.applyTheme(); this.autoSave(); }, deep: true },
                 customCostCategories: { handler() { this.autoSave(); }, deep: true },
@@ -3486,7 +3678,11 @@
                 
                 spotModalMode(v) { if (v !== 'view') this.$nextTick(() => this.initSortableGallery()); },
                 'selectedSpot.images.length'() { if (this.showSpotModal && this.spotModalMode !== 'view') this.$nextTick(() => this.initSortableGallery()); },
-                showSpotModal(v) { if (v) this.$nextTick(() => { if (this.spotModalMode !== 'view') this.initSortableGallery(); }); this.onSpotModalToggle(v); },
+                showSpotModal(v) {
+                    if (v) this.$nextTick(() => { if (this.spotModalMode !== 'view') this.initSortableGallery(); });
+                    else { if (this.tempHold) this.restoreHeld(); this.addTarget = null; }
+                    this.onSpotModalToggle(v);
+                },
                 isDraggingSpot(v) { if (!v && _syncPendingRemote) setTimeout(() => { if (_syncPendingRemote) this.receiveRemote(_syncPendingRemote); }, 300); },
                 'selectedSpot.type': function(n) {
                     if (this.spotModalMode !== 'view' && !this.newCheckText) this.newCheckKind = this.defaultKindFor(n);
@@ -3525,6 +3721,7 @@
                 },
                 activeDay() {
                     this.closeSwipe(); this.tipsEditing = false;
+                    if (this.sel.on) this.sel.ids = [];
                     if (this.currentTab === 'itinerary') this.$nextTick(() => { this.initSortableItinerary(); });
                 },
                 currentDaySpotCount(newVal, oldVal) {
@@ -3601,6 +3798,7 @@
                         this.tripInfo = data.tripInfo || this.tripInfo;
                         this.migrateFlights();
                         this.itinerary = data.itinerary || [];
+                        this.pocket = Array.isArray(data.pocket) ? data.pocket : [];
                         this.ensureSpotIds();
                         this.itinerary.forEach(day => (day.spots || []).forEach(spot => {
                             if (spot.lat && spot.lng && !spot.geoSource) {
@@ -3637,18 +3835,22 @@
                 autoSave() {
                     if (window.__PRELOADED_STATE__ || !this.isStateLoaded) return;
                     clearTimeout(this.saveTimeout);
-                    this.saveTimeout = setTimeout(() => { this.saveTimeout = null; this.saveNow(); }, 400);
+                    this.saveTimeout = setTimeout(() => { this.saveTimeout = null; this.saveNow(); }, 700);
                 },
                 async saveNow() {
                     if (window.__PRELOADED_STATE__) return;
+                    if (this.tempHold) return;   // 正在看備案／口袋名單的詳細頁：關掉放回去後才存
                     try {
-                        const dataToSave = JSON.parse(JSON.stringify({
-                            tripInfo: this.tripInfo, itinerary: this.itinerary, todoCategories: this.todoCategories,
+                        const R = Vue.toRaw;
+                        const raw = {
+                            tripInfo: R(this.tripInfo), itinerary: R(this.itinerary), pocket: R(this.pocket), todoCategories: R(this.todoCategories),
                             appState: this.appState === 'setup' && this.isGenerated ? 'main' : this.appState, isGenerated: this.isGenerated,
-                            customCostCategories: this.customCostCategories, customPayers: this.customPayers,
-                            customPaymentMethods: this.customPaymentMethods, customTransits: this.customTransits, settings: this.settings, costCategoryList: this.costCategoryList
-                        }));
-                        await saveToDB(DB_KEY, dataToSave);
+                            customCostCategories: R(this.customCostCategories), customPayers: R(this.customPayers),
+                            customPaymentMethods: R(this.customPaymentMethods), customTransits: R(this.customTransits), settings: R(this.settings), costCategoryList: R(this.costCategoryList)
+                        };
+                        // 直接交給瀏覽器存（原生複製，比整包轉文字快很多）；萬一失敗才用舊方法
+                        let ok = await saveToDB(DB_KEY, raw);
+                        if (!ok) ok = await saveToDB(DB_KEY, JSON.parse(JSON.stringify(raw)));
                     } catch (err) { console.warn('save failed', err); }
                     if (this.sync.enabled && !this.isApplyingRemote) this.schedulePush();
                 },
@@ -4194,6 +4396,167 @@
                     this.ovIdx = Math.max(0, Math.min(this.ovIdx, list.length - 1));
                     this.$nextTick(() => this.scrollOverviewTo(this.ovIdx));
                 },
+                // ===== 時間分段、批次選取 =====
+                spotTime(sp) { return (sp && (sp.startTime || sp.checkInTime)) || ''; },
+                spotTimeLabel(sp) { const t = this.spotTime(sp); return t ? (sp.endTime ? `${t}–${sp.endTime}` : t) : ''; },
+                bucketOf(sp) {
+                    const t = this.spotTime(sp); if (!t || sp.pinned) return '';
+                    const h = parseInt(t, 10); if (isNaN(h)) return '';
+                    return h < 12 ? 'am' : h < 17 ? 'pm' : 'eve';
+                },
+                bucketIds(day, k) {
+                    const list = (day && day.spots) || [];
+                    return (k === 'all' ? list : list.filter(sp => this.bucketOf(sp) === k)).map(sp => sp.id);
+                },
+                bucketAllIn(arr, day, k) { const ids = this.bucketIds(day, k); return ids.length > 0 && ids.every(id => arr.includes(id)); },
+                toggleBucketIn(arr, day, k) {
+                    const ids = this.bucketIds(day, k); if (!ids.length) return arr;
+                    if (ids.every(id => arr.includes(id))) return arr.filter(id => !ids.includes(id));
+                    return arr.concat(ids.filter(id => !arr.includes(id)));
+                },
+                toggleId(arr, id) { return arr.includes(id) ? arr.filter(x => x !== id) : arr.concat([id]); },
+                toggleSelectMode() {
+                    this.sel = { on: !this.sel.on, ids: [] };
+                    this.closeSwipe();
+                    const so = this.sortableInstances && this.sortableInstances['itinerary'];
+                    if (so) { try { so.option('disabled', this.sel.on); } catch (e) {} }
+                },
+                // 依時間放進某一天：沒手動排序就整天照時間排；有手動排序就插在時間對應的位置
+                placeSpot(day, item) {
+                    if (!Array.isArray(day.spots)) day.spots = [];
+                    if (!day.customSorted) {
+                        day.spots.push(item);
+                        day.spots.sort((a, b) => (a.startTime || a.checkInTime || '23:59').localeCompare(b.startTime || b.checkInTime || '23:59'));
+                        return;
+                    }
+                    const t = this.spotTime(item);
+                    const at = t ? day.spots.findIndex(x => !x.pinned && this.spotTime(x) && this.spotTime(x) > t) : -1;
+                    if (at < 0) day.spots.push(item); else day.spots.splice(at, 0, item);
+                },
+                cloneForCopy(spot) {
+                    const c = JSON.parse(JSON.stringify(spot));
+                    c.id = this.makeSpotId(); delete c.fromFlight;
+                    c.cost = ''; c.isAdvance = false; c.advances = []; c.receipts = [];
+                    return c;
+                },
+                takeSpots(day, ids) {
+                    const taken = (day.spots || []).filter(sp => ids.includes(sp.id));
+                    day.spots = (day.spots || []).filter(sp => !ids.includes(sp.id));
+                    return taken;
+                },
+                openBatch(mode) {
+                    if (!this.sel.ids.length) return this.showToast('先勾選要處理的行程');
+                    if (mode !== 'copy' && this.itinerary.length < 2) return this.showToast('只有一天，沒有別天可以選');
+                    this.bm = { open: true, mode, step: 'day', target: null, otherIds: [] };
+                },
+                batchPickDay(idx) {
+                    if (this.bm.mode === 'swap') { this.bm = Object.assign({}, this.bm, { step: 'pick', target: idx, otherIds: [] }); return; }
+                    const A = this.itinerary[this.activeDay], B = this.itinerary[idx]; if (!A || !B) return;
+                    const ids = this.sel.ids.slice();
+                    if (this.bm.mode === 'move') {
+                        if (idx === this.activeDay) return;
+                        this.takeSpots(A, ids).forEach(sp => this.placeSpot(B, sp));
+                        this.finishBatch(`已把 ${ids.length} 個行程移到 ${B.label}`);
+                    } else {
+                        A.spots.filter(sp => ids.includes(sp.id)).forEach(sp => this.placeSpot(B, this.cloneForCopy(sp)));
+                        this.finishBatch(`已複製 ${ids.length} 個行程到 ${B.label}（費用沒有一起複製）`);
+                    }
+                },
+                runSwap() {
+                    const A = this.itinerary[this.activeDay], B = this.itinerary[this.bm.target]; if (!A || !B || A === B) return;
+                    const fromA = this.takeSpots(A, this.sel.ids.slice()), fromB = this.takeSpots(B, this.bm.otherIds.slice());
+                    fromA.forEach(sp => this.placeSpot(B, sp));
+                    fromB.forEach(sp => this.placeSpot(A, sp));
+                    this.finishBatch(`已互換：${A.label} ${fromA.length} 個 ⇄ ${B.label} ${fromB.length} 個`);
+                },
+                batchToList(list) {
+                    if (!this.sel.ids.length) return this.showToast('先勾選要處理的行程');
+                    const A = this.itinerary[this.activeDay]; if (!A) return;
+                    const taken = this.takeSpots(A, this.sel.ids.slice());
+                    if (list === 'pocket') this.pocket.push(...taken);
+                    else { if (!Array.isArray(A.backups)) A.backups = []; A.backups.push(...taken); this.backupsOpen = true; }
+                    this.finishBatch(list === 'pocket' ? `已把 ${taken.length} 個放到口袋名單（在總覽頁）` : `已把 ${taken.length} 個放到這天的備案`);
+                },
+                finishBatch(msg) {
+                    this.bm.open = false;
+                    this.sel = { on: false, ids: [] };
+                    this.$nextTick(() => { this.initSortableItinerary(); });
+                    this.showToast(msg);
+                },
+                // ===== 備案、口袋名單 =====
+                openAddSpotTo(list) {
+                    if (!this.itinerary[this.activeDay]) return;
+                    this.openAddSpot();
+                    this.addTarget = { list, dayIdx: this.activeDay };
+                },
+                // 打開備案／口袋名單的詳細頁：暫時放進這天的行程，用原本的詳細頁看和編輯，關掉後放回去
+                openHeldDetail(list, idx) {
+                    const day = this.itinerary[this.activeDay];
+                    if (!day) return this.showToast('先建立旅程日期才能查看');
+                    const arr = list === 'pocket' ? this.pocket : (day.backups || []);
+                    const item = arr[idx]; if (!item) return;
+                    arr.splice(idx, 1);
+                    day.spots.push(item);
+                    this.tempHold = { id: item.id, list, pos: idx, dayIdx: this.activeDay };
+                    this.openSpotDetail(day.spots.length - 1);
+                },
+                restoreHeld() {
+                    const h = this.tempHold; this.tempHold = null; if (!h) return;
+                    const day = this.itinerary[h.dayIdx]; if (!day) return;
+                    const i = (day.spots || []).findIndex(sp => sp.id === h.id);
+                    if (i < 0) return;   // 已經在詳細頁裡移走或刪除了
+                    const item = day.spots.splice(i, 1)[0];
+                    const arr = h.list === 'pocket' ? this.pocket : (Array.isArray(day.backups) ? day.backups : (day.backups = []));
+                    arr.splice(Math.min(h.pos, arr.length), 0, item);
+                    this.$nextTick(() => { this.initSortableItinerary(); });
+                },
+                openActivate(bi) { this.act = { open: true, idx: bi, ids: [] }; },
+                doActivate() {
+                    const day = this.itinerary[this.activeDay]; if (!day || !day.backups || !day.backups[this.act.idx]) return;
+                    const b = day.backups.splice(this.act.idx, 1)[0];
+                    const replaced = this.takeSpots(day, this.act.ids.slice());
+                    this.placeSpot(day, b);
+                    day.backups.push(...replaced);
+                    this.act.open = false;
+                    this.$nextTick(() => { this.initSortableItinerary(); });
+                    this.showToast(replaced.length ? `已改走「${b.name || '備案'}」，換下的 ${replaced.length} 個收進備案` : `已把「${b.name || '備案'}」加進今天`);
+                },
+                backupToPocket(bi) {
+                    const day = this.itinerary[this.activeDay]; if (!day || !day.backups) return;
+                    const b = day.backups.splice(bi, 1)[0]; if (b) { this.pocket.push(b); this.showToast('已移到口袋名單（在總覽頁）'); }
+                },
+                deleteBackup(bi) {
+                    const day = this.itinerary[this.activeDay]; if (!day || !day.backups || !day.backups[bi]) return;
+                    if (!confirm(`確定要刪除備案「${day.backups[bi].name || '未命名行程'}」嗎？`)) return;
+                    day.backups.splice(bi, 1);
+                },
+                pocketPlace(dayIdx) {
+                    const day = this.itinerary[dayIdx]; const item = this.pocket[this.pk.idx]; if (!day || !item) return;
+                    this.pocket.splice(this.pk.idx, 1);
+                    if (this.pk.asBackup) { if (!Array.isArray(day.backups)) day.backups = []; day.backups.push(item); }
+                    else this.placeSpot(day, item);
+                    this.pk.open = false;
+                    this.showToast(this.pk.asBackup ? `已放進 ${day.label} 的備案` : `已排進 ${day.label}`);
+                },
+                deletePocket(pi) {
+                    const it = this.pocket[pi]; if (!it) return;
+                    if (!confirm(`確定要從口袋名單刪除「${it.name || '未命名行程'}」嗎？`)) return;
+                    this.pocket.splice(pi, 1);
+                },
+                moveSpotToList(list) {
+                    const day = this.itinerary[this.activeDay]; const idx = this.selectedSpotIndex;
+                    if (!day || idx == null || idx < 0 || !day.spots[idx]) return;
+                    const item = day.spots.splice(idx, 1)[0];
+                    if (list === 'pocket') this.pocket.push(item);
+                    else { if (!Array.isArray(day.backups)) day.backups = []; day.backups.push(item); this.backupsOpen = true; }
+                    this.moveSpot.open = false; this.showSpotModal = false; this.selectedSpotIndex = -1;
+                    this.$nextTick(() => { this.initSortableItinerary(); });
+                    this.showToast(list === 'pocket' ? '已放到口袋名單（在總覽頁）' : '已放到這天的備案');
+                },
+                // 照片／附件同步用：把備案和口袋名單也算進去
+                mediaDays() {
+                    return this.itinerary.map(d => ({ hero: d.hero, spots: (d.spots || []).concat(d.backups || []) })).concat([{ hero: null, spots: this.pocket || [] }]);
+                },
                 openMoveSpot() {
                     if (this.selectedSpotIndex == null || this.selectedSpotIndex < 0) return;
                     this.moveSpot = { open: true, mode: 'move' };
@@ -4238,7 +4601,7 @@
                 swapDays(a, b) {
                     if (a === b || !this.itinerary[a] || !this.itinerary[b]) return;
                     const A = this.itinerary[a], B = this.itinerary[b];
-                    const keys = ['hero', 'spots', 'customSorted', 'tips'];
+                    const keys = ['hero', 'spots', 'customSorted', 'tips', 'backups'];
                     keys.forEach(k => { const tmp = A[k]; A[k] = B[k]; B[k] = tmp; });
                     this.showSwapModal = false;
                     this.$nextTick(() => { this.initSortableItinerary(); });
@@ -4273,6 +4636,9 @@
                             this.renameLegacyTransit(spot);
                         });
                     });
+                    const fix = (spot) => { if (!spot.id || seen.has(spot.id)) spot.id = this.makeSpotId(); seen.add(spot.id); this.normalizeChecklist(spot); this.renameLegacyTransit(spot); };
+                    this.itinerary.forEach(day => (day.backups || []).forEach(fix));
+                    (this.pocket || []).forEach(fix);
                 },
 
                 initSortableItinerary() {
@@ -4284,6 +4650,7 @@
                         const dayIdx = this.activeDay;
                         
                         this.sortableInstances['itinerary'] = new Sortable(listEl, {
+                            disabled: !!(this.sel && this.sel.on),
                             draggable: '.spot-item',
                             handle: '.draggable-card',
                             animation: 180,
@@ -4981,7 +5348,7 @@
                     _syncPendingRemote = null;
                     const last = _syncLast || {}, ri = remote.items || {};
                     const same = Object.keys(ri).length === Object.keys(last).length && Object.keys(ri).every(k => last[k] && last[k].d === ri[k].d && last[k].u === ri[k].u);
-                    if (same) return;   // 自己剛送出的內容，不用重畫
+                    if (same && !remote.__force) return;   // 自己剛送出的內容，不用重畫
                     const now = Date.now();
                     syncEnsurePhotoIds(this);
                     const localDiff = syncDiff(syncItemsFromState(this.syncStateSnapshot()), _syncLast || {}, now);
@@ -4992,7 +5359,7 @@
                     if (Object.keys(localDiff.changed).length || Object.keys(localDiff.tomb).length) this.schedulePush(300);
                 },
                 syncStateSnapshot() {
-                    return { tripInfo: this.tripInfo, itinerary: this.itinerary, todoCategories: this.todoCategories, customPayers: this.customPayers,
+                    return { tripInfo: this.tripInfo, itinerary: this.itinerary, pocket: this.pocket, todoCategories: this.todoCategories, customPayers: this.customPayers,
                              customCostCategories: this.customCostCategories, customPaymentMethods: this.customPaymentMethods, customTransits: this.customTransits, costCategoryList: this.costCategoryList };
                 },
                 applySyncDoc(doc) {
@@ -5000,7 +5367,7 @@
                     if (!b.days.length && !Object.keys(doc.items || {}).length) return;
                     this.isApplyingRemote = true;
                     if (b.tripInfo) { this.tripInfo = Object.assign({}, this.tripInfo, b.tripInfo); this.migrateFlights(); }
-                    const plan = { newDates: b.days.map(d => d.rawDate), result: b.days.map(d => Object.assign(this.makeEmptyDay(), { hero: d.hero || this.makeEmptyDay().hero, customSorted: d.customSorted, tips: d.tips || '', spots: d.spots })) };
+                    const plan = { newDates: b.days.map(d => d.rawDate), result: b.days.map(d => Object.assign(this.makeEmptyDay(), { hero: d.hero || this.makeEmptyDay().hero, customSorted: d.customSorted, tips: d.tips || '', spots: d.spots, backups: d.backups || [] })) };
                     if (plan.result.length) this.applyItineraryPlan(plan);
                     if (b.lists) {
                         ['customPayers', 'customCostCategories', 'customPaymentMethods', 'customTransits'].forEach(k => { if (Array.isArray(b.lists[k])) this[k] = b.lists[k]; });
@@ -5008,6 +5375,7 @@
                         if (Array.isArray(b.lists.costCategoryList) && b.lists.costCategoryList.length && !this.showCatManager) this.costCategoryList = b.lists.costCategoryList;
                     }
                     if (b.todoCategories && b.todoCategories.length) this.todoCategories = b.todoCategories;
+                    if (b.pocket) this.pocket = b.pocket;
                     this.isGenerated = true;
                     if (this.appState === 'setup' && !this.isEditing) this.appState = 'main';
                     this.$nextTick(() => {
@@ -5018,7 +5386,7 @@
                     });
                 },
                 schedulePush(delay) {
-                    if (!this.sync.enabled || this.isApplyingRemote) return;
+                    if (!this.sync.enabled || this.isApplyingRemote || this.tempHold) return;
                     clearTimeout(_syncTimer);
                     _syncTimer = setTimeout(() => this.pushSync(), delay == null ? 1200 : delay);
                 },
@@ -5040,12 +5408,21 @@
                             if (JSON.stringify(merged).length > 950000) throw new Error('資料量太大，超過雲端單筆上限');
                             tx.set(_fbRef, { items: merged.items, tomb: merged.tomb, name: this.tripInfo.tripName || '', updatedAt: Date.now(), updatedBy: this.sync.deviceId });
                         });
+                        const prevLast = _syncLast || {};
                         _syncLast = JSON.parse(JSON.stringify(merged.items));
                         this.saveSyncSettings();
                         this.sync.status = 'online'; this.sync.lastAt = Date.now(); this.sync.error = '';
-                        // 合併時如果拿到旅伴的新內容，更新到畫面
-                        const localNow = syncItemsFromState(this.syncStateSnapshot());
-                        if (Object.keys(merged.items).some(k => localNow[k] !== merged.items[k].d) || Object.keys(localNow).some(k => !merged.items[k])) this.applySyncDoc(merged);
+                        // 合併時如果拿到旅伴的新內容，才更新畫面；
+                        // 送出途中自己又新增／修改的（例如連續打待辦），要先合併進來，不能被蓋掉
+                        const remoteChanged = Object.keys(merged.items).some(k => !(k in diff.changed) && (!prevLast[k] || prevLast[k].d !== merged.items[k].d))
+                            || Object.keys(prevLast).some(k => !merged.items[k] && !(k in diff.tomb));
+                        const localDiff = syncDiff(syncItemsFromState(this.syncStateSnapshot()), _syncLast, Date.now());
+                        const localPending = Object.keys(localDiff.changed).length || Object.keys(localDiff.tomb).length;
+                        if (remoteChanged) {
+                            if (this.showSpotModal || this.isDraggingSpot || this.typingTodo) _syncPendingRemote = { items: merged.items, tomb: merged.tomb, __force: true };
+                            else this.applySyncDoc(localPending ? syncMerge(merged, localDiff) : merged);
+                        }
+                        if (localPending) this.schedulePush(300);
                     } catch (e) {
                         console.error(e);
                         this.sync.status = 'error'; this.sync.error = this.syncErrorText(e);
@@ -5072,7 +5449,7 @@
                         if (!_fbRef) { const ok = await this.connectSync(); if (!ok) throw new Error(this.sync.error || '連不上雲端'); }
                         syncEnsurePhotoIds(this);
                         const up = this.photosUploadedSet();
-                        this.itinerary.forEach(d => {
+                        this.mediaDays().forEach(d => {
                             if (d.hero && d.hero.pid && /^data:/.test(d.hero.image || '')) up.delete(d.hero.pid);
                             (d.spots || []).forEach(sp => (sp.images || []).forEach(i => { if (i && i.pid && /^data:/.test(i.url || '')) up.delete(i.pid); }));
                             (d.spots || []).forEach(sp => (sp.files || []).forEach(f => { if (f && f.fid && /^data:/.test(f.url || '')) up.delete(f.fid); }));
@@ -5091,10 +5468,10 @@
                     if (!_fbRef) return;
                     const up = this.photosUploadedSet();
                     const todo = [];
-                    this.itinerary.forEach(d => (d.spots || []).forEach(sp => (sp.images || []).forEach(i => {
+                    this.mediaDays().forEach(d => (d.spots || []).forEach(sp => (sp.images || []).forEach(i => {
                         if (i && i.pid && /^data:/.test(i.url || '') && !up.has(i.pid) && !todo.some(t => t.pid === i.pid)) todo.push(i);
                     })));
-                    this.itinerary.forEach(d => {
+                    this.mediaDays().forEach(d => {
                         const h = d.hero;
                         if (h && h.pid && /^data:/.test(h.image || '') && !up.has(h.pid) && !todo.some(t => t.pid === h.pid)) todo.push({ pid: h.pid, url: h.image });
                     });
@@ -5103,7 +5480,7 @@
                     ((this.tripInfo && this.tripInfo.overviewMaps) || []).forEach(m => {
                         if (m && m.pid && /^data:/.test(m.url || '') && !up.has(m.pid) && !ftodo.some(t => t.fid === m.pid)) ftodo.push({ fid: m.pid, url: m.url });
                     });
-                    this.itinerary.forEach(d => (d.spots || []).forEach(sp => (sp.files || []).forEach(f => {
+                    this.mediaDays().forEach(d => (d.spots || []).forEach(sp => (sp.files || []).forEach(f => {
                         if (f && f.fid && /^data:/.test(f.url || '') && !up.has(f.fid) && !ftodo.some(t => t.fid === f.fid)) ftodo.push(f);
                     })));
                     for (const f of ftodo) {
@@ -5131,10 +5508,10 @@
                 async fetchMissingPhotos() {
                     if (!_fbRef || _photoFetching) return;
                     const need = new Set();
-                    this.itinerary.forEach(d => (d.spots || []).forEach(sp => (sp.images || []).forEach(i => { if (i && i.pid && !i.url) need.add(i.pid); })));
-                    this.itinerary.forEach(d => { if (d.hero && d.hero.pid && !d.hero.image) need.add(d.hero.pid); });
+                    this.mediaDays().forEach(d => (d.spots || []).forEach(sp => (sp.images || []).forEach(i => { if (i && i.pid && !i.url) need.add(i.pid); })));
+                    this.mediaDays().forEach(d => { if (d.hero && d.hero.pid && !d.hero.image) need.add(d.hero.pid); });
                     const fneed = [];
-                    this.itinerary.forEach(d => (d.spots || []).forEach(sp => (sp.files || []).forEach(f => { if (f && f.fid && !f.url && !fneed.some(x => x.fid === f.fid)) fneed.push({ fid: f.fid, n: f.n || 1 }); })));
+                    this.mediaDays().forEach(d => (d.spots || []).forEach(sp => (sp.files || []).forEach(f => { if (f && f.fid && !f.url && !fneed.some(x => x.fid === f.fid)) fneed.push({ fid: f.fid, n: f.n || 1 }); })));
                     ((this.tripInfo && this.tripInfo.overviewMaps) || []).forEach(m => { if (m && m.pid && !m.url && !fneed.some(x => x.fid === m.pid)) fneed.push({ fid: m.pid, n: m.n || 1 }); });
                     if (!need.size && !fneed.length) return;
                     _photoFetching = true;
@@ -5146,8 +5523,8 @@
                             if (!snap.exists) continue;
                             const url = snap.data().d;
                             up.add(pid);
-                            this.itinerary.forEach(d => { if (d.hero && d.hero.pid === pid) d.hero.image = url; });
-                            this.itinerary.forEach(d => (d.spots || []).forEach(sp => {
+                            this.mediaDays().forEach(d => { if (d.hero && d.hero.pid === pid) d.hero.image = url; });
+                            this.mediaDays().forEach(d => (d.spots || []).forEach(sp => {
                                 (sp.images || []).forEach(i => { if (i.pid === pid) i.url = url; });
                                 if (sp.coverPid === pid || (!sp.coverImage && sp.images && sp.images[0] && sp.images[0].pid === pid)) sp.coverImage = url;
                             }));
@@ -5163,7 +5540,7 @@
                             if (!ok) continue;
                             const url = parts.join('');
                             up.add(f.fid);
-                            this.itinerary.forEach(d => (d.spots || []).forEach(sp => (sp.files || []).forEach(x => { if (x.fid === f.fid) x.url = url; })));
+                            this.mediaDays().forEach(d => (d.spots || []).forEach(sp => (sp.files || []).forEach(x => { if (x.fid === f.fid) x.url = url; })));
                             ((this.tripInfo && this.tripInfo.overviewMaps) || []).forEach(m => { if (m.pid === f.fid) m.url = url; });
                             if (this.selectedSpot && Array.isArray(this.selectedSpot.files)) this.selectedSpot.files.forEach(x => { if (x.fid === f.fid) x.url = url; });
                         }
@@ -5908,7 +6285,12 @@
                     }
 
                     if(!this.selectedSpot.id) this.selectedSpot.id = this.makeSpotId();
-                    if(this.spotModalMode === 'add') {
+                    if(this.spotModalMode === 'add' && this.addTarget) {
+                        const t = this.addTarget, tday = this.itinerary[t.dayIdx];
+                        if (t.list === 'pocket') this.pocket.push(this.selectedSpot);
+                        else if (tday) { if (!Array.isArray(tday.backups)) tday.backups = []; tday.backups.push(this.selectedSpot); this.backupsOpen = true; }
+                        this.showToast(t.list === 'pocket' ? '已加到口袋名單' : '已加到這天的備案');
+                    } else if(this.spotModalMode === 'add') {
                         this.itinerary[this.activeDay].spots.push(this.selectedSpot);
                         if(!this.hasCustomOrder(this.activeDay)) this.autoSortCurrentDay();
                     } else {
@@ -6299,6 +6681,7 @@
                     return w.open === id ? -84 : 0;
                 },
                 swipeStart(e, id) {
+                    if (this.sel.on) { this._sw = null; return; }
                     const t = e.touches && e.touches[0]; if (!t) return;
                     if (this.swipe.open && this.swipe.open !== id) this.swipe.open = null;
                     this._sw = { id, x: t.clientX, y: t.clientY, base: this.swipe.open === id ? -84 : 0, lock: null };
@@ -6362,6 +6745,7 @@
                     this.$nextTick(() => this.initSortableItinerary());
                 },
                 handleCardClick(index, event) {
+                    if (this.sel.on) { const sp = this.itinerary[this.activeDay].spots[index]; if (sp) this.sel.ids = this.toggleId(this.sel.ids, sp.id); return; }
                     if (this.justDraggedSpot || this.isDraggingSpot || this.justSwiped) return;
                     if (this.swipe.open) { this.closeSwipe(); return; }
                     this.openSpotDetail(index);
@@ -6615,6 +6999,11 @@
                     }, 550);
                 },
                 pressTodoEnd() { clearTimeout(this._todoTimer); },
+                // 改項目文字時按 Enter＝完成（不換行）；中文選字中的 Enter 不算
+                onTodoItemEnter(e) {
+                    if (e.isComposing || e.keyCode === 229) return;
+                    e.preventDefault(); e.target.blur();
+                },
                 // iPhone 中文輸入：按 Enter 先是「選字」，選完才是真的送出；送出後游標留在原地，可以一直接著輸入
                 onTodoEnter(e, cIdx, sIdx) {
                     if (e.isComposing || e.keyCode === 229) return;
@@ -6752,7 +7141,7 @@
                 exportBackupJSON() {
                     const data = {
                         app: 'trip-app', backupVersion: 1, exportedAt: new Date().toISOString(),
-                        tripInfo: this.tripInfo, itinerary: this.itinerary, todoCategories: this.todoCategories,
+                        tripInfo: this.tripInfo, itinerary: this.itinerary, pocket: this.pocket, todoCategories: this.todoCategories,
                         customCostCategories: this.customCostCategories, customPayers: this.customPayers,
                         customPaymentMethods: this.customPaymentMethods, customTransits: this.customTransits, settings: this.settings, costCategoryList: this.costCategoryList,
                         appState: 'main', isGenerated: this.isGenerated
@@ -6846,14 +7235,21 @@
             return o;
         }
         // 每張照片給一個編號（舊照片也補上）
+        // 所有行程卡片（含備案、口袋名單）
+        function syncAllSpots(st) {
+            const out = [];
+            (st.itinerary || []).forEach(d => { (d.spots || []).forEach(sp => out.push(sp)); (d.backups || []).forEach(sp => out.push(sp)); });
+            (st.pocket || []).forEach(sp => out.push(sp));
+            return out;
+        }
         function syncEnsurePhotoIds(st) {
-            (st.itinerary || []).forEach(d => (d.spots || []).forEach(sp => (sp.files || []).forEach(f => { if (f && !f.fid) f.fid = 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); })));
+            syncAllSpots(st).forEach(sp => (sp.files || []).forEach(f => { if (f && !f.fid) f.fid = 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }));
             (st.itinerary || []).forEach(d => { if (d.hero && /^data:/.test(d.hero.image || '') && !d.hero.pid) d.hero.pid = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); });
-            (st.itinerary || []).forEach(d => (d.spots || []).forEach(sp => {
+            syncAllSpots(st).forEach(sp => {
                 if (!Array.isArray(sp.images)) return;
                 sp.images = sp.images.map(i => typeof i === 'string' ? { url: i, pos: sp.coverImage === i ? (sp.coverPosition || 50) : 50, desc: '' } : i);
                 sp.images.forEach(i => { if (!i.pid) i.pid = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); });
-            }));
+            });
         }
         // 把目前的行程變成 { 鍵: 內容字串 }
         function syncItemsFromState(st) {
@@ -6867,9 +7263,12 @@
                 const key = day.rawDate || day.label;
                 const hero = day.hero ? Object.assign({}, day.hero) : null;
                 if (hero && /^data:/.test(hero.image || '')) hero.image = '';   // 照片本身另外存（photos/編號），這裡只同步編號
-                items['day:' + key] = JSON.stringify({ hero, customSorted: !!day.customSorted, tips: day.tips || '', order: (day.spots || []).map(s => s.id) });
+                items['day:' + key] = JSON.stringify({ hero, customSorted: !!day.customSorted, tips: day.tips || '', order: (day.spots || []).map(s => s.id), border: (day.backups || []).map(s => s.id) });
                 (day.spots || []).forEach(sp => { if (sp.id) items['spot:' + sp.id] = JSON.stringify(Object.assign(syncStripSpot(sp), { __day: key })); });
+                (day.backups || []).forEach(sp => { if (sp.id) items['spot:' + sp.id] = JSON.stringify(Object.assign(syncStripSpot(sp), { __day: key, __b: 1 })); });
             });
+            (st.pocket || []).forEach(sp => { if (sp.id) items['spot:' + sp.id] = JSON.stringify(Object.assign(syncStripSpot(sp), { __day: '__pocket' })); });
+            items['pocketOrder'] = JSON.stringify((st.pocket || []).map(s => s.id));
             (st.todoCategories || []).forEach(c => {
                 const cc = JSON.parse(JSON.stringify(c));
                 (cc.subcategories || []).forEach(sub => { delete sub.newItemText; });   // 正在打字的草稿不同步
@@ -6903,11 +7302,11 @@
             const items = doc.items || {};
             const get = (k) => { try { return items[k] ? JSON.parse(items[k].d) : null; } catch (e) { return null; } };
             const media = {}, photoUrl = {}, fileUrl = {};
-            (localState.itinerary || []).forEach(d => (d.spots || []).forEach(sp => {
+            syncAllSpots(localState).forEach(sp => {
                 if (sp.id) { const m = {}; SYNC_MEDIA_KEYS.forEach(k => { if (sp[k] != null) m[k] = sp[k]; }); media[sp.id] = m; }
                 (sp.images || []).forEach(i => { if (i && i.pid && i.url) photoUrl[i.pid] = i.url; });
                 (sp.files || []).forEach(f => { if (f && f.fid && f.url) fileUrl[f.fid] = f.url; });
-            }));
+            });
             const tripInfo = get('trip') || localState.tripInfo;
             if (tripInfo && Array.isArray(tripInfo.overviewMaps)) {
                 const localMaps = {};
@@ -6915,11 +7314,12 @@
                 tripInfo.overviewMaps = tripInfo.overviewMaps.map(m => ({ pid: m.pid, desc: m.desc || '', n: m.n || 1, url: m.url || localMaps[m.pid] || '' }));
             }
             const lists = get('lists') || {};
-            const spotsByDay = {};
+            const spotsByDay = {}, backupsByDay = {}, pocketList = [];
             Object.keys(items).forEach(k => {
                 if (!k.startsWith('spot:')) return;
                 const sp = get(k); if (!sp) return;
                 const dayKey = sp.__day; delete sp.__day;
+                const isBackup = !!sp.__b; delete sp.__b;
                 const remoteImgs = Array.isArray(sp.images) ? sp.images : null;
                 const remoteFiles = Array.isArray(sp.files) ? sp.files : null;
                 Object.assign(sp, { images: [], files: [], coverImage: '' }, media[sp.id] || {});
@@ -6935,10 +7335,12 @@
                     sp.coverImage = cov && cov.url ? cov.url : (sp.images.length && sp.images[0].url ? sp.images[0].url : '');
                     if (cov) sp.coverPosition = cov.pos;
                 }
-                (spotsByDay[dayKey] = spotsByDay[dayKey] || []).push(sp);
+                if (dayKey === '__pocket') pocketList.push(sp);
+                else if (isBackup) (backupsByDay[dayKey] = backupsByDay[dayKey] || []).push(sp);
+                else (spotsByDay[dayKey] = spotsByDay[dayKey] || []).push(sp);
             });
             const dayKeys = Object.keys(items).filter(k => k.startsWith('day:')).map(k => k.slice(4));
-            Object.keys(spotsByDay).forEach(k => { if (!dayKeys.includes(k)) dayKeys.push(k); });
+            Object.keys(spotsByDay).concat(Object.keys(backupsByDay)).forEach(k => { if (!dayKeys.includes(k)) dayKeys.push(k); });
             dayKeys.sort();
             const localHero = {};
             (localState.itinerary || []).forEach(d => { if (d.hero && /^data:/.test(d.hero.image || '')) localHero[d.rawDate || d.label] = { image: d.hero.image, pid: d.hero.pid || '' }; });
@@ -6954,12 +7356,16 @@
                     if (ia >= 0) return -1; if (ib >= 0) return 1;
                     return String(a.startTime || '99').localeCompare(String(b.startTime || '99'));
                 });
-                return { rawDate: key, hero: meta.hero, customSorted: !!meta.customSorted, tips: meta.tips || '', spots: list };
+                const border = meta.border || [];
+                const backups = (backupsByDay[key] || []).sort((a, b) => { const ia = border.indexOf(a.id), ib = border.indexOf(b.id); return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib); });
+                return { rawDate: key, hero: meta.hero, customSorted: !!meta.customSorted, tips: meta.tips || '', spots: list, backups };
             });
             const todoOrder = get('todoOrder') || [];
             const todos = Object.keys(items).filter(k => k.startsWith('todo:')).map(k => get(k)).filter(Boolean);
             todos.sort((a, b) => { const ia = todoOrder.indexOf(a.id), ib = todoOrder.indexOf(b.id); return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib); });
-            return { tripInfo, days, todoCategories: todos, lists };
+            const pocketOrder = get('pocketOrder');
+            if (pocketOrder) pocketList.sort((a, b) => { const ia = pocketOrder.indexOf(a.id), ib = pocketOrder.indexOf(b.id); return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib); });
+            return { tripInfo, days, todoCategories: todos, lists, pocket: (pocketOrder || pocketList.length) ? pocketList : null };
         }
 
         // ===== 共用元件 =====
@@ -7134,12 +7540,14 @@
                 el.removeEventListener('wheel', h.wh); el.removeEventListener('mousedown', h.md);
                 el.removeEventListener('dblclick', h.dbl); el.removeEventListener('gesturestart', h.gs);
                 window.removeEventListener('mousemove', h.mm); window.removeEventListener('mouseup', h.mu);
-                cancelAnimationFrame(this.anim); clearTimeout(this.sharpTimer); delete el._zp;
+                cancelAnimationFrame(this.anim); delete el._zp;
             }
             content() { return this.el.querySelector('[data-zp-content]') || this.el.firstElementChild; }
             box() {
                 const c = this.content(); if (!c) return null;
-                return { bx: c.offsetLeft, by: c.offsetTop, w: c.offsetWidth || 1, h: c.offsetHeight || 1, vw: this.el.clientWidth, vh: this.el.clientHeight };
+                if (this.committed && this.baseBox) return Object.assign({}, this.baseBox, { vw: this.el.clientWidth, vh: this.el.clientHeight });
+                this.baseBox = { bx: c.offsetLeft, by: c.offsetTop, w: c.offsetWidth || 1, h: c.offsetHeight || 1 };
+                return Object.assign({}, this.baseBox, { vw: this.el.clientWidth, vh: this.el.clientHeight });
             }
             clamp() {
                 const b = this.box(); if (!b) return;
@@ -7151,17 +7559,27 @@
             }
             apply() {
                 const c = this.content(); if (!c) return;
+                if (this.committed) this.uncommit(c);
                 c.style.transformOrigin = '0 0';
-                const idle = this.s === 1 && this.tx === 0 && this.ty === 0;
-                // 拖動中用 3D（順暢）；停下來 0.15 秒後改成 2D，讓 iPhone Safari 用原圖解析度重畫，放大才不會霧霧的
-                c.style.transform = idle ? '' : `translate3d(${this.tx}px, ${this.ty}px, 0) scale(${this.s})`;
-                clearTimeout(this.sharpTimer);
-                if (!idle) this.sharpTimer = setTimeout(() => {
-                    if (this.touches && this.touches.pinch) return;
-                    c.style.transform = `translate(${this.tx}px, ${this.ty}px) scale(${this.s})`;
-                }, 150);
+                // 用 2D 位移（不用 3D），iPhone 放大後才會用原圖重畫，不會霧霧的
+                c.style.transform = (this.s === 1 && this.tx === 0 && this.ty === 0) ? '' : `translate(${this.tx}px, ${this.ty}px) scale(${this.s})`;
                 this.el.style.touchAction = (this.opts.mode === 'doc' || this.s > 1.01) ? 'none' : 'pan-x pan-y';
                 this.el.classList.toggle('zp-zoomed', this.s > 1.01);
+                clearTimeout(this.settleT);
+                this.settleT = setTimeout(() => this.commit(), 160);
+            }
+            // 停下來後：照片改成「真的放大尺寸」顯示（不是把小圖拉大），字才會清楚
+            commit() {
+                const c = this.content();
+                if (!c || this.touches || this.drag || this.committed || this.s <= 1.01 || c.tagName !== 'IMG' || !this.baseBox) return;
+                const b = this.baseBox;
+                Object.assign(c.style, { position: 'absolute', left: '0px', top: '0px', maxWidth: 'none', maxHeight: 'none',
+                    width: (b.w * this.s) + 'px', height: (b.h * this.s) + 'px', transform: `translate(${b.bx + this.tx}px, ${b.by + this.ty}px)` });
+                this.committed = true;
+            }
+            uncommit(c) {
+                Object.assign(c.style, { position: '', left: '', top: '', maxWidth: '', maxHeight: '', width: '', height: '' });
+                this.committed = false;
             }
             local(x, y) { const r = this.el.getBoundingClientRect(); return { x: x - r.left, y: y - r.top }; }
             zoomTo(ns, px, py, animate) {
@@ -7238,6 +7656,7 @@
                 }
                 if (t.length) return;
                 this.touches = null;
+                clearTimeout(this.settleT); this.settleT = setTimeout(() => this.commit(), 160);
                 if (!T.moved) { this.lastTap = Date.now(); this.tapPt = { x: T.sx, y: T.sy }; return; }
                 this.lastTap = 0;
                 if (Date.now() - T.t > 80) return;
@@ -7270,13 +7689,34 @@
                 this.tx += e.clientX - this.drag.x; this.ty += e.clientY - this.drag.y; this.drag = { x: e.clientX, y: e.clientY };
                 this.clamp(); this.apply();
             }
-            onMouseUp() { if (this.drag) { this.drag = null; this.el.style.cursor = ''; } }
+            onMouseUp() { if (this.drag) { this.drag = null; this.el.style.cursor = ''; clearTimeout(this.settleT); this.settleT = setTimeout(() => this.commit(), 160); } }
         }
+        // 文字框依內容自動長高（待辦長文字換行顯示）
+        const AutoGrowDirective = {
+            mounted(el) {
+                const fit = () => {
+                    if (!el.offsetWidth) return;   // 收合／不在畫面上時先不算，出現時再算
+                    el.style.height = 'auto';
+                    el.style.height = (el.scrollHeight + el.offsetHeight - el.clientHeight) + 'px';
+                };
+                el._fit = fit;
+                el.addEventListener('input', fit);
+                if (window.ResizeObserver) {
+                    let w = -1;
+                    el._ro = new ResizeObserver(() => { if (el.offsetWidth !== w) { w = el.offsetWidth; fit(); } });
+                    el._ro.observe(el);
+                }
+                requestAnimationFrame(fit);
+            },
+            updated(el, b) { if (b.value !== b.oldValue && el._fit) requestAnimationFrame(el._fit); },
+            unmounted(el) { if (el._ro) el._ro.disconnect(); }
+        };
         const ZoomPanDirective = {
             mounted(el, binding) { new ZoomPan(el, binding.value); },
             unmounted(el) { if (el._zp) el._zp.destroy(); }
         };
         app.directive('zoompan', ZoomPanDirective);
+        app.directive('autogrow', AutoGrowDirective);
         app.component('date-field', DateField);
         app.component('boarding-pass', BoardingPass);
         app.mount('#app');

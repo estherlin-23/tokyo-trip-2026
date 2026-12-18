@@ -1,4 +1,4 @@
-const CACHE_NAME = 'trip-app-shell-v5';
+const CACHE_NAME = 'trip-app-shell-v7';
 
 const APP_SHELL = [
   './',
