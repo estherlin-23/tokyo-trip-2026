@@ -636,103 +636,7 @@
 
                     <!-- Tab 2: 待辦清單 (Todo - 支援子類別結構) -->
                     <div v-show="currentTab === 'todo'" class="animate-fade-in px-4 pt-4 pb-6 min-h-full max-w-[430px] w-full">
-                        <!-- 標題與總進度 -->
-                        <div class="flex items-end justify-between mb-3 px-1">
-                            <div>
-                                <h2 class="text-xl font-bold text-slate-800">待辦與清單</h2>
-                                <p class="text-[11px] font-bold text-slate-400 mt-0.5" v-if="todoTotals.total">已完成 <span class="text-slate-700 font-sans">{{ todoTotals.done }}</span> / <span class="font-sans">{{ todoTotals.total }}</span> 項</p>
-                            </div>
-                            <div class="flex items-center gap-2">
-                                <button type="button" v-if="todoTotals.total" @click="hideDoneTodos = !hideDoneTodos" class="h-8 px-2.5 rounded-full text-[11px] font-bold border transition-colors bg-white"
-                                        :style="hideDoneTodos ? { borderColor: currentTheme.line, color: currentTheme.text, backgroundColor: currentTheme.soft } : { borderColor: '#E2E8F0', color: '#64748B' }">
-                                    <i class="fa-solid mr-1" :class="hideDoneTodos ? 'fa-eye-slash' : 'fa-eye'"></i>{{ hideDoneTodos ? '已隱藏完成' : '隱藏已完成' }}
-                                </button>
-                                <button type="button" @click="showAddCategoryModal = true" class="w-8 h-8 text-white rounded-full flex items-center justify-center shadow-sm active:scale-95 transition-transform shrink-0" :style="{ backgroundColor: currentTheme.accent, color: currentTheme.onAccent }">
-                                    <i class="fa-solid fa-plus text-sm"></i>
-                                </button>
-                            </div>
-                        </div>
-                        <div v-if="todoTotals.total" class="h-1.5 bg-slate-200/70 rounded-full overflow-hidden mb-5 mx-1">
-                            <div class="h-full rounded-full transition-all duration-500" :style="{ width: (todoTotals.done / todoTotals.total * 100) + '%', backgroundColor: currentTheme.accent }"></div>
-                        </div>
-
-                        <!-- 清單 -->
-                        <div class="space-y-4">
-                            <div v-for="(cat, cIdx) in todoCategories" :key="cat.id" class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-                                <!-- 大清單標題 -->
-                                <div class="flex items-center px-4 pt-4 pb-3">
-                                    <button type="button" @click.stop="openIconPicker(cIdx)" class="w-10 h-10 rounded-xl flex items-center justify-center mr-3 shrink-0 active:scale-95" :style="{ backgroundColor: currentTheme.soft, color: currentTheme.text }">
-                                        <i :class="cat.icon" class="text-[15px]"></i>
-                                    </button>
-                                    <div class="flex-1 min-w-0">
-                                        <input type="text" v-model="cat.name" class="inline-edit-input text-[16px] font-bold text-slate-800 w-full truncate" placeholder="清單名稱...">
-                                        <div class="flex items-center mt-1.5">
-                                            <div class="flex-1 h-[5px] bg-slate-100 rounded-full overflow-hidden mr-2 max-w-[140px]">
-                                                <div class="h-full rounded-full transition-all duration-500" :style="{ width: (catProgress(cat).total ? catProgress(cat).done / catProgress(cat).total * 100 : 0) + '%', backgroundColor: currentTheme.accent }"></div>
-                                            </div>
-                                            <span class="text-[10px] font-bold text-slate-400 font-sans">{{ catProgress(cat).done }}/{{ catProgress(cat).total }}</span>
-                                            <i v-if="catProgress(cat).total && catProgress(cat).done === catProgress(cat).total" class="fa-solid fa-circle-check text-[11px] ml-1" :style="{ color: currentTheme.text }"></i>
-                                        </div>
-                                    </div>
-                                    <button type="button" @click="cat.collapsed = !cat.collapsed" class="w-8 h-8 rounded-full text-slate-400 flex items-center justify-center shrink-0 ml-1 active:bg-slate-100">
-                                        <i class="fa-solid fa-chevron-down text-xs transition-transform duration-200" :class="{ '-rotate-90': cat.collapsed }"></i>
-                                    </button>
-                                </div>
-
-                                <div v-show="!cat.collapsed" class="px-3 pb-3 space-y-2.5">
-                                    <!-- 子清單：各自一個區塊，邊界清楚 -->
-                                    <div v-for="(sub, sIdx) in (cat.subcategories || [])" :key="sub.id" class="rounded-xl overflow-hidden" :style="{ backgroundColor: currentTheme.soft }">
-                                        <div class="flex items-center px-3 pt-2.5 pb-2">
-                                            <button type="button" @click.stop="openIconPicker(cIdx, sIdx)" class="w-6 h-6 rounded-md bg-white flex items-center justify-center mr-2 shrink-0 shadow-sm" :style="{ color: currentTheme.text }">
-                                                <i :class="sub.icon || 'fas fa-list'" class="text-[10px]"></i>
-                                            </button>
-                                            <input type="text" v-model="sub.name" class="inline-edit-input text-[13px] font-bold text-slate-700 flex-1 min-w-0 truncate" placeholder="子清單名稱...">
-                                            <span class="text-[10px] font-bold font-sans px-1.5 py-[2px] rounded-full bg-white mr-1 shrink-0" :style="{ color: currentTheme.text }">{{ subProgress(sub).done }}/{{ subProgress(sub).total }}</span>
-                                            <button type="button" @click="sub.collapsed = !sub.collapsed" class="w-6 h-6 rounded-full flex items-center justify-center shrink-0 active:bg-white/60" :style="{ color: currentTheme.text }">
-                                                <i class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200" :class="{ '-rotate-90': sub.collapsed }"></i>
-                                            </button>
-                                            <button type="button" @click="removeSubcategory(cIdx, sIdx)" class="text-slate-400/70 hover:text-red-400 shrink-0 w-6 h-6 flex items-center justify-center"><i class="fa-solid fa-xmark text-[11px]"></i></button>
-                                        </div>
-                                        <div v-show="!sub.collapsed" class="bg-white mx-1.5 mb-1.5 rounded-lg px-3">
-                                            <div :id="'todo-items-list-' + cIdx + '-' + sIdx">
-                                                <div v-for="(item, iIdx) in sub.items" :key="item.id" v-show="!(hideDoneTodos && (item.done || item.cancelled))" class="todo-item flex items-start py-2.5 border-b border-slate-100">
-                                                    <button type="button" @click="tapTodo(item)" @pointerdown="pressTodoStart(item)" @pointerup="pressTodoEnd" @pointerleave="pressTodoEnd" @pointercancel="pressTodoEnd" @contextmenu.prevent
-                                                            class="w-[20px] h-[20px] rounded-[5px] border-[1.5px] flex items-center justify-center shrink-0 mr-3 mt-px transition-colors duration-150 select-none" style="-webkit-touch-callout: none;"
-                                                            :style="item.cancelled ? { backgroundColor: '#94A3B8', borderColor: '#94A3B8' } : (item.done ? { backgroundColor: currentTheme.accent, borderColor: currentTheme.accent } : { borderColor: '#CBD5E1', backgroundColor: '#fff' })">
-                                                        <i v-if="item.cancelled" class="fa-solid fa-xmark text-[10px] text-white"></i>
-                                                        <i v-else-if="item.done" class="fa-solid fa-check text-[9px]" :style="{ color: currentTheme.onAccent }"></i>
-                                                    </button>
-                                                    <textarea v-model="item.text" v-autogrow="item.text" rows="1" enterkeyhint="done" @keydown.enter="onTodoItemEnter" class="inline-edit-input todo-text text-[14px] min-w-0 flex-1" :class="item.cancelled ? 'text-slate-300 line-through decoration-slate-400' : (item.done ? 'text-slate-300 line-through' : 'text-slate-700')"></textarea>
-                                                    <span v-if="item.cancelled" class="text-[9px] font-bold text-slate-400 bg-slate-100 rounded px-1.5 py-0.5 shrink-0 mr-1 mt-0.5">取消</span>
-                                                    <button type="button" @click.stop="removeTodoItem(cIdx, sIdx, iIdx)" class="text-slate-200 hover:text-red-400 w-7 h-7 -mt-1 flex items-center justify-center shrink-0"><i class="fa-solid fa-xmark text-[11px]"></i></button>
-                                                    <i class="fa-solid fa-grip-lines text-slate-200 item-drag-handle w-5 h-7 -mt-1 flex items-center justify-center shrink-0 cursor-grab text-[11px]"></i>
-                                                </div>
-                                            </div>
-                                            <!-- 新增項目 -->
-                                            <div class="flex items-start py-2.5">
-                                                <span class="w-[20px] h-[20px] rounded-[5px] border-[1.5px] border-dashed flex items-center justify-center shrink-0 mr-3 mt-px" :style="{ borderColor: currentTheme.line, color: currentTheme.accent2 }"><i class="fa-solid fa-plus text-[8px]"></i></span>
-                                                <textarea v-model="sub.newItemText" v-autogrow="sub.newItemText" rows="1" @keydown.enter="onTodoEnter($event, cIdx, sIdx)" @focus="typingTodo = true" @blur="onTodoBlur" enterkeyhint="enter" placeholder="新增項目（長按方框可打叉）" class="todo-text flex-1 min-w-0 bg-transparent text-[14px] outline-none placeholder:text-slate-300 text-slate-700"></textarea>
-                                                <button v-if="sub.newItemText && sub.newItemText.trim()" type="button" @click.stop="addTodoItem(cIdx, sIdx)" class="text-[11px] font-bold text-white px-2.5 py-1 rounded-full shrink-0 active:scale-95" :style="{ backgroundColor: currentTheme.accent, color: currentTheme.onAccent }">加入</button>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div v-if="!cat.subcategories || cat.subcategories.length === 0" class="rounded-xl border border-dashed border-slate-200 px-4 py-4 text-[12px] text-slate-400 text-center">還沒有子清單，按下方「新增子清單」開始</div>
-
-                                    <!-- 清單操作 -->
-                                    <div class="flex items-center justify-between px-1 pt-0.5">
-                                        <button type="button" @click="showAddSubcategoryModal(cIdx)" class="text-[11px] font-bold active:opacity-60" :style="{ color: currentTheme.text }"><i class="fa-solid fa-plus mr-1"></i>新增子清單</button>
-                                        <button type="button" @click="removeTodoCategory(cIdx)" class="text-[11px] font-bold text-slate-400 hover:text-red-400 active:opacity-60"><i class="fa-regular fa-trash-can mr-1"></i>刪除清單</button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div v-if="todoCategories.length === 0" class="text-center py-14 text-slate-400">
-                            <div class="w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-3" :style="{ backgroundColor: currentTheme.soft, color: currentTheme.accent2 }"><i class="fa-regular fa-square-check text-2xl"></i></div>
-                            <p class="text-sm font-bold text-slate-500">還沒有任何清單</p>
-                            <p class="text-xs mt-1">點右上角「＋」建立，例如「行李」「出發前」</p>
-                        </div>
+                        <todo-panel></todo-panel>
                     </div>
 
                     <!-- Tab 3: 總覽與路線 (Overview) -->
@@ -2556,7 +2460,7 @@
                                     <input type="text" v-model.trim="tripInfo.aiApiKey" placeholder="AIza…（有填就直接用這把，不經過 AI Logic）" autocomplete="off" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 text-[12px] font-sans outline-none">
                                     <p v-if="!sync.enabled && !tripInfo.aiApiKey" class="text-[11px] font-bold text-[#9E0E26] mt-2">要先開啟上面的「雲端同步」，或填入 Gemini API 金鑰</p>
                                     <p v-else class="text-[10px] font-bold text-slate-400 mt-2">金鑰會同步給旅伴，旅伴不用再設定。</p>
-                                    <p class="text-[10px] font-bold text-slate-300 mt-1 font-sans">App 版本 56（tokyo-trip-2026_v6）</p>
+                                    <p class="text-[10px] font-bold text-slate-300 mt-1 font-sans">App 版本 57（tokyo-trip-2026_v7）</p>
                                 </div>
                             </div>
 
@@ -3057,7 +2961,108 @@
         </label>
     </template>
 
-    <script id="main-script">
+    <script type="text/x-template" id="todo-panel-tpl">
+<div>
+                        <!-- 標題與總進度 -->
+                        <div class="flex items-end justify-between mb-3 px-1">
+                            <div>
+                                <h2 class="text-xl font-bold text-slate-800">待辦與清單</h2>
+                                <p class="text-[11px] font-bold text-slate-400 mt-0.5" v-if="$root.todoTotals.total">已完成 <span class="text-slate-700 font-sans">{{ $root.todoTotals.done }}</span> / <span class="font-sans">{{ $root.todoTotals.total }}</span> 項</p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button type="button" v-if="$root.todoTotals.total" @click="$root.hideDoneTodos = !$root.hideDoneTodos" class="h-8 px-2.5 rounded-full text-[11px] font-bold border transition-colors bg-white"
+                                        :style="$root.hideDoneTodos ? { borderColor: $root.currentTheme.line, color: $root.currentTheme.text, backgroundColor: $root.currentTheme.soft } : { borderColor: '#E2E8F0', color: '#64748B' }">
+                                    <i class="fa-solid mr-1" :class="$root.hideDoneTodos ? 'fa-eye-slash' : 'fa-eye'"></i>{{ $root.hideDoneTodos ? '已隱藏完成' : '隱藏已完成' }}
+                                </button>
+                                <button type="button" @click="$root.showAddCategoryModal = true" class="w-8 h-8 text-white rounded-full flex items-center justify-center shadow-sm active:scale-95 transition-transform shrink-0" :style="{ backgroundColor: $root.currentTheme.accent, color: $root.currentTheme.onAccent }">
+                                    <i class="fa-solid fa-plus text-sm"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div v-if="$root.todoTotals.total" class="h-1.5 bg-slate-200/70 rounded-full overflow-hidden mb-5 mx-1">
+                            <div class="h-full rounded-full transition-all duration-500" :style="{ width: ($root.todoTotals.done / $root.todoTotals.total * 100) + '%', backgroundColor: $root.currentTheme.accent }"></div>
+                        </div>
+
+                        <!-- 清單 -->
+                        <div class="space-y-4">
+                            <div v-for="(cat, cIdx) in $root.todoCategories" :key="cat.id" class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                                <!-- 大清單標題 -->
+                                <div class="flex items-center px-4 pt-4 pb-3">
+                                    <button type="button" @click.stop="$root.openIconPicker(cIdx)" class="w-10 h-10 rounded-xl flex items-center justify-center mr-3 shrink-0 active:scale-95" :style="{ backgroundColor: $root.currentTheme.soft, color: $root.currentTheme.text }">
+                                        <i :class="cat.icon" class="text-[15px]"></i>
+                                    </button>
+                                    <div class="flex-1 min-w-0">
+                                        <input type="text" v-model="cat.name" class="inline-edit-input text-[16px] font-bold text-slate-800 w-full truncate" placeholder="清單名稱...">
+                                        <div class="flex items-center mt-1.5">
+                                            <div class="flex-1 h-[5px] bg-slate-100 rounded-full overflow-hidden mr-2 max-w-[140px]">
+                                                <div class="h-full rounded-full transition-all duration-500" :style="{ width: ($root.catProgress(cat).total ? $root.catProgress(cat).done / $root.catProgress(cat).total * 100 : 0) + '%', backgroundColor: $root.currentTheme.accent }"></div>
+                                            </div>
+                                            <span class="text-[10px] font-bold text-slate-400 font-sans">{{ $root.catProgress(cat).done }}/{{ $root.catProgress(cat).total }}</span>
+                                            <i v-if="$root.catProgress(cat).total && $root.catProgress(cat).done === $root.catProgress(cat).total" class="fa-solid fa-circle-check text-[11px] ml-1" :style="{ color: $root.currentTheme.text }"></i>
+                                        </div>
+                                    </div>
+                                    <button type="button" @click="cat.collapsed = !cat.collapsed" class="w-8 h-8 rounded-full text-slate-400 flex items-center justify-center shrink-0 ml-1 active:bg-slate-100">
+                                        <i class="fa-solid fa-chevron-down text-xs transition-transform duration-200" :class="{ '-rotate-90': cat.collapsed }"></i>
+                                    </button>
+                                </div>
+
+                                <div v-show="!cat.collapsed" class="px-3 pb-3 space-y-2.5">
+                                    <!-- 子清單：各自一個區塊，邊界清楚 -->
+                                    <div v-for="(sub, sIdx) in (cat.subcategories || [])" :key="sub.id" class="rounded-xl overflow-hidden" :style="{ backgroundColor: $root.currentTheme.soft }">
+                                        <div class="flex items-center px-3 pt-2.5 pb-2">
+                                            <button type="button" @click.stop="$root.openIconPicker(cIdx, sIdx)" class="w-6 h-6 rounded-md bg-white flex items-center justify-center mr-2 shrink-0 shadow-sm" :style="{ color: $root.currentTheme.text }">
+                                                <i :class="sub.icon || 'fas fa-list'" class="text-[10px]"></i>
+                                            </button>
+                                            <input type="text" v-model="sub.name" class="inline-edit-input text-[13px] font-bold text-slate-700 flex-1 min-w-0 truncate" placeholder="子清單名稱...">
+                                            <span class="text-[10px] font-bold font-sans px-1.5 py-[2px] rounded-full bg-white mr-1 shrink-0" :style="{ color: $root.currentTheme.text }">{{ $root.subProgress(sub).done }}/{{ $root.subProgress(sub).total }}</span>
+                                            <button type="button" @click="sub.collapsed = !sub.collapsed" class="w-6 h-6 rounded-full flex items-center justify-center shrink-0 active:bg-white/60" :style="{ color: $root.currentTheme.text }">
+                                                <i class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200" :class="{ '-rotate-90': sub.collapsed }"></i>
+                                            </button>
+                                            <button type="button" @click="$root.removeSubcategory(cIdx, sIdx)" class="text-slate-400/70 hover:text-red-400 shrink-0 w-6 h-6 flex items-center justify-center"><i class="fa-solid fa-xmark text-[11px]"></i></button>
+                                        </div>
+                                        <div v-show="!sub.collapsed" class="bg-white mx-1.5 mb-1.5 rounded-lg px-3">
+                                            <div :id="'todo-items-list-' + cIdx + '-' + sIdx">
+                                                <div v-for="(item, iIdx) in sub.items" :key="item.id" v-show="!($root.hideDoneTodos && (item.done || item.cancelled))" class="todo-item flex items-start py-2.5 border-b border-slate-100">
+                                                    <button type="button" @click="$root.tapTodo(item)" @pointerdown="$root.pressTodoStart(item)" @pointerup="$root.pressTodoEnd" @pointerleave="$root.pressTodoEnd" @pointercancel="$root.pressTodoEnd" @contextmenu.prevent
+                                                            class="w-[20px] h-[20px] rounded-[5px] border-[1.5px] flex items-center justify-center shrink-0 mr-3 mt-px transition-colors duration-150 select-none" style="-webkit-touch-callout: none;"
+                                                            :style="item.cancelled ? { backgroundColor: '#94A3B8', borderColor: '#94A3B8' } : (item.done ? { backgroundColor: $root.currentTheme.accent, borderColor: $root.currentTheme.accent } : { borderColor: '#CBD5E1', backgroundColor: '#fff' })">
+                                                        <i v-if="item.cancelled" class="fa-solid fa-xmark text-[10px] text-white"></i>
+                                                        <i v-else-if="item.done" class="fa-solid fa-check text-[9px]" :style="{ color: $root.currentTheme.onAccent }"></i>
+                                                    </button>
+                                                    <textarea v-model="item.text" v-autogrow="item.text" rows="1" enterkeyhint="done" @keydown.enter="$root.onTodoItemEnter" class="inline-edit-input todo-text text-[14px] min-w-0 flex-1" :class="item.cancelled ? 'text-slate-300 line-through decoration-slate-400' : (item.done ? 'text-slate-300 line-through' : 'text-slate-700')"></textarea>
+                                                    <span v-if="item.cancelled" class="text-[9px] font-bold text-slate-400 bg-slate-100 rounded px-1.5 py-0.5 shrink-0 mr-1 mt-0.5">取消</span>
+                                                    <button type="button" @click.stop="$root.removeTodoItem(cIdx, sIdx, iIdx)" class="text-slate-200 hover:text-red-400 w-7 h-7 -mt-1 flex items-center justify-center shrink-0"><i class="fa-solid fa-xmark text-[11px]"></i></button>
+                                                    <i class="fa-solid fa-grip-lines text-slate-200 item-drag-handle w-5 h-7 -mt-1 flex items-center justify-center shrink-0 cursor-grab text-[11px]"></i>
+                                                </div>
+                                            </div>
+                                            <!-- 新增項目 -->
+                                            <div class="flex items-start py-2.5">
+                                                <span class="w-[20px] h-[20px] rounded-[5px] border-[1.5px] border-dashed flex items-center justify-center shrink-0 mr-3 mt-px" :style="{ borderColor: $root.currentTheme.line, color: $root.currentTheme.accent2 }"><i class="fa-solid fa-plus text-[8px]"></i></span>
+                                                <textarea v-model="sub.newItemText" v-autogrow="sub.newItemText" rows="1" @keydown.enter="$root.onTodoEnter($event, cIdx, sIdx)" @focus="$root.typingTodo = true" @blur="$root.onTodoBlur" enterkeyhint="enter" placeholder="新增項目（長按方框可打叉）" class="todo-text flex-1 min-w-0 bg-transparent text-[14px] outline-none placeholder:text-slate-300 text-slate-700"></textarea>
+                                                <button v-if="sub.newItemText && sub.newItemText.trim()" type="button" @click.stop="$root.addTodoItem(cIdx, sIdx)" class="text-[11px] font-bold text-white px-2.5 py-1 rounded-full shrink-0 active:scale-95" :style="{ backgroundColor: $root.currentTheme.accent, color: $root.currentTheme.onAccent }">加入</button>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div v-if="!cat.subcategories || cat.subcategories.length === 0" class="rounded-xl border border-dashed border-slate-200 px-4 py-4 text-[12px] text-slate-400 text-center">還沒有子清單，按下方「新增子清單」開始</div>
+
+                                    <!-- 清單操作 -->
+                                    <div class="flex items-center justify-between px-1 pt-0.5">
+                                        <button type="button" @click="$root.showAddSubcategoryModal(cIdx)" class="text-[11px] font-bold active:opacity-60" :style="{ color: $root.currentTheme.text }"><i class="fa-solid fa-plus mr-1"></i>新增子清單</button>
+                                        <button type="button" @click="$root.removeTodoCategory(cIdx)" class="text-[11px] font-bold text-slate-400 hover:text-red-400 active:opacity-60"><i class="fa-regular fa-trash-can mr-1"></i>刪除清單</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div v-if="$root.todoCategories.length === 0" class="text-center py-14 text-slate-400">
+                            <div class="w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-3" :style="{ backgroundColor: $root.currentTheme.soft, color: $root.currentTheme.accent2 }"><i class="fa-regular fa-square-check text-2xl"></i></div>
+                            <p class="text-sm font-bold text-slate-500">還沒有任何清單</p>
+                            <p class="text-xs mt-1">點右上角「＋」建立，例如「行李」「出發前」</p>
+                        </div>
+</div>
+</script>
+<script id="main-script">
         const { createApp } = Vue;
 
         // Leaflet 地圖與 ECharts 圖表物件放在 Vue 外面：
@@ -3091,6 +3096,13 @@
         // 請瀏覽器把資料標記為「持久保存」，降低被系統清除的機率
         try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 
+        // 時間排序用：把 9:00、09:00、９：００ 都變成 09:00；沒有時間的排最後
+        function normTime(t) {
+            const m = String(t || '').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 65248)).match(/(\d{1,2})\s*[:：]\s*(\d{2})/);
+            return m ? String(Math.min(23, +m[1])).padStart(2, '0') + ':' + m[2] : '';
+        }
+        function spotSortTime(sp) { return (sp && (normTime(sp.startTime) || normTime(sp.checkInTime))) || '23:59'; }
+        function sortSpotsByTime(list) { return list.sort((a, b) => spotSortTime(a).localeCompare(spotSortTime(b))); }
         let _lsLast = 0, _lsTimer = null;
         async function saveToDB(key, val) {
             if (window.__PRELOADED_STATE__) return;
@@ -4400,7 +4412,7 @@
                 spotTime(sp) { return (sp && (sp.startTime || sp.checkInTime)) || ''; },
                 spotTimeLabel(sp) { const t = this.spotTime(sp); return t ? (sp.endTime ? `${t}–${sp.endTime}` : t) : ''; },
                 bucketOf(sp) {
-                    const t = this.spotTime(sp); if (!t || sp.pinned) return '';
+                    const t = normTime(this.spotTime(sp)); if (!t || sp.pinned) return '';
                     const h = parseInt(t, 10); if (isNaN(h)) return '';
                     return h < 12 ? 'am' : h < 17 ? 'pm' : 'eve';
                 },
@@ -4426,11 +4438,11 @@
                     if (!Array.isArray(day.spots)) day.spots = [];
                     if (!day.customSorted) {
                         day.spots.push(item);
-                        day.spots.sort((a, b) => (a.startTime || a.checkInTime || '23:59').localeCompare(b.startTime || b.checkInTime || '23:59'));
+                        sortSpotsByTime(day.spots);
                         return;
                     }
-                    const t = this.spotTime(item);
-                    const at = t ? day.spots.findIndex(x => !x.pinned && this.spotTime(x) && this.spotTime(x) > t) : -1;
+                    const t = normTime(this.spotTime(item));
+                    const at = t ? day.spots.findIndex(x => !x.pinned && normTime(this.spotTime(x)) > t) : -1;
                     if (at < 0) day.spots.push(item); else day.spots.splice(at, 0, item);
                 },
                 cloneForCopy(spot) {
@@ -4579,7 +4591,7 @@
                     }
                     if (!Array.isArray(dst.spots)) dst.spots = [];
                     dst.spots.push(item);
-                    if (!dst.customSorted) dst.spots.sort((a, b) => (a.startTime || a.checkInTime || '23:59').localeCompare(b.startTime || b.checkInTime || '23:59'));
+                    if (!dst.customSorted) sortSpotsByTime(dst.spots);
                     this.moveSpot.open = false;
                     this.showSpotModal = false;
                     this.selectedSpotIndex = -1;
@@ -4636,6 +4648,7 @@
                             this.renameLegacyTransit(spot);
                         });
                     });
+                    this.itinerary.forEach(day => { if (!day.customSorted && Array.isArray(day.spots) && day.spots.length > 1) sortSpotsByTime(day.spots); });
                     const fix = (spot) => { if (!spot.id || seen.has(spot.id)) spot.id = this.makeSpotId(); seen.add(spot.id); this.normalizeChecklist(spot); this.renameLegacyTransit(spot); };
                     this.itinerary.forEach(day => (day.backups || []).forEach(fix));
                     (this.pocket || []).forEach(fix);
@@ -5346,9 +5359,14 @@
                     if (this.sync.joining) return;
                     if (this.showSpotModal || this.isDraggingSpot || this.typingTodo || this.appState !== 'main') { _syncPendingRemote = remote; return; }
                     _syncPendingRemote = null;
-                    const last = _syncLast || {}, ri = remote.items || {};
+                    const last = _syncLast || {};
+                    // 雲端偶爾會晚一步送來「比較舊的版本」：每一筆都取比較新的，不讓舊資料把剛打勾、剛新增的蓋回去
+                    const fresh = { items: Object.assign({}, remote.items || {}), tomb: Object.assign({}, remote.tomb || {}) };
+                    Object.keys(last).forEach(k => { const r = fresh.items[k], t = fresh.tomb[k] || 0; if ((!r || r.u < last[k].u) && t < last[k].u) fresh.items[k] = last[k]; });
+                    const force = remote.__force; remote = fresh;
+                    const ri = remote.items || {};
                     const same = Object.keys(ri).length === Object.keys(last).length && Object.keys(ri).every(k => last[k] && last[k].d === ri[k].d && last[k].u === ri[k].u);
-                    if (same && !remote.__force) return;   // 自己剛送出的內容，不用重畫
+                    if (same && !force) return;   // 自己剛送出的內容，不用重畫
                     const now = Date.now();
                     syncEnsurePhotoIds(this);
                     const localDiff = syncDiff(syncItemsFromState(this.syncStateSnapshot()), _syncLast || {}, now);
@@ -5369,6 +5387,7 @@
                     if (b.tripInfo) { this.tripInfo = Object.assign({}, this.tripInfo, b.tripInfo); this.migrateFlights(); }
                     const plan = { newDates: b.days.map(d => d.rawDate), result: b.days.map(d => Object.assign(this.makeEmptyDay(), { hero: d.hero || this.makeEmptyDay().hero, customSorted: d.customSorted, tips: d.tips || '', spots: d.spots, backups: d.backups || [] })) };
                     if (plan.result.length) this.applyItineraryPlan(plan);
+                    this.itinerary.forEach(day => { if (!day.customSorted && Array.isArray(day.spots) && day.spots.length > 1) sortSpotsByTime(day.spots); });
                     if (b.lists) {
                         ['customPayers', 'customCostCategories', 'customPaymentMethods', 'customTransits'].forEach(k => { if (Array.isArray(b.lists[k])) this[k] = b.lists[k]; });
                         this.customTransits = this.renameLegacyTransitList(this.customTransits);
@@ -6144,15 +6163,11 @@
                             else if (spot.seats.length && !spot.seats[0].name && !spot.seats[0].seat) spot.seats[0] = { name: passenger, seat: f.seat };
                             else spot.seats.unshift({ name: passenger, seat: f.seat });
                         }
-                        if (!day.customSorted) day.spots.sort((a, b) => (a.startTime || a.checkInTime || '23:59').localeCompare(b.startTime || b.checkInTime || '23:59'));
+                        if (!day.customSorted) sortSpotsByTime(day.spots);
                     });
                 },
                 autoSortCurrentDay() {
-                    this.itinerary[this.activeDay].spots.sort((a, b) => {
-                        let tA = a.startTime || a.checkInTime || '23:59';
-                        let tB = b.startTime || b.checkInTime || '23:59';
-                        return tA.localeCompare(tB);
-                    });
+                    sortSpotsByTime(this.itinerary[this.activeDay].spots);
                     this.itinerary[this.activeDay].customSorted = false;
                 },
                 
@@ -6625,7 +6640,7 @@
                                            phone: '', transport: '', bookingRef: '', receipts: [], advances: [], isAdvance: false };
                             this.addReceiptToSpot(spot, rec, amount, split);
                             day.spots.push(spot);
-                            if (!day.customSorted) day.spots.sort((a, b) => (a.startTime || a.checkInTime || '23:59').localeCompare(b.startTime || b.checkInTime || '23:59'));
+                            if (!day.customSorted) sortSpotsByTime(day.spots);
                             msg = `已新增到 ${day.label}` + (split ? '（含分帳）' : '');
                         }
                     }
@@ -7354,7 +7369,7 @@
                     const ia = order.indexOf(a.id), ib = order.indexOf(b.id);
                     if (ia >= 0 && ib >= 0) return ia - ib;
                     if (ia >= 0) return -1; if (ib >= 0) return 1;
-                    return String(a.startTime || '99').localeCompare(String(b.startTime || '99'));
+                    return spotSortTime(a).localeCompare(spotSortTime(b));
                 });
                 const border = meta.border || [];
                 const backups = (backupsByDay[key] || []).sort((a, b) => { const ia = border.indexOf(a.id), ib = border.indexOf(b.id); return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib); });
@@ -7717,6 +7732,7 @@
         };
         app.directive('zoompan', ZoomPanDirective);
         app.directive('autogrow', AutoGrowDirective);
+        app.component('todo-panel', { template: '#todo-panel-tpl' });
         app.component('date-field', DateField);
         app.component('boarding-pass', BoardingPass);
         app.mount('#app');
